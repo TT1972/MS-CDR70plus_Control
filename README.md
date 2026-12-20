@@ -38,3 +38,6 @@ The page only controls a pedal attached to the device it runs on. Other MS Plus 
 
 ## Credits
 The SysEx protocol, the effect table and the patch code are based on [zoom-explorer](https://github.com/thammer/zoom-explorer) by Thomas Hammer (MIT License, see `THIRD_PARTY_LICENSE_zoom-explorer.txt`).
+
+## License
+MIT License, see [LICENSE](LICENSE). Provided "as is", without warranty of any kind.
