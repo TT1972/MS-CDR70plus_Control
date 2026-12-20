@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>MS-70CDR+ Steuerung</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2127; --line:#2c3038; --fg:#e8e9ec; --dim:#8b909a; --acc:#4fb3a9; --off:#5a5f69; --err:#e0685c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; font-weight:600; flex:1; }
+  #status { color:var(--dim); font-size:14px; }
+  #status.err { color:var(--err); }
+  button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:10px 16px; font-size:16px; min-height:44px; }
+  button:active { background:var(--line); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
+  #patchbar { display:flex; align-items:center; gap:12px; padding:16px 18px; }
+  #patchbar button { font-size:22px; width:64px; }
+  #patchinfo { flex:1; text-align:center; }
+  #patchnum { color:var(--dim); font-size:14px; }
+  #patchname { font-size:24px; font-weight:600; min-height:32px; }
+  #slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:14px; padding:0 18px 18px; }
+  .slot { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .slot.off { opacity:.55; }
+  .slothead { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .slotnr { color:var(--dim); font-size:13px; }
+  .fxname { flex:1; font-weight:600; font-size:17px; }
+  .toggle { min-width:70px; }
+  .toggle.on { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
+  .param { display:grid; grid-template-columns:72px 1fr 64px; align-items:center; gap:8px; padding:4px 0; }
+  .pname { font-size:13px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pval { font-size:14px; text-align:right; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; height:32px; accent-color:var(--acc); }
+  details { margin:0 18px 18px; color:var(--dim); font-size:12px; }
+  #log { white-space:pre-wrap; font-family:ui-monospace, Menlo, monospace; max-height:240px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; }
+  .hint { padding:0 18px 12px; color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MS-70CDR+ Steuerung</h1>
+  <span id="status">Nicht verbunden</span>
+  <button id="connect" class="primary">Verbinden</button>
+  <button id="reload">Patch neu laden</button>
+</header>
+<div id="patchbar">
+  <button id="prev">◀</button>
+  <div id="patchinfo"><div id="patchnum">–</div><div id="patchname"></div></div>
+  <button id="next">▶</button>
+</div>
+<div id="slots"></div>
+<div class="hint">Änderungen hier landen im Bearbeitungspuffer des Pedals. Ob sie dauerhaft gespeichert werden, hängt von der Auto-Save-Einstellung am Pedal ab.</div>
+<details><summary>MIDI-Protokoll (für Fehlersuche)</summary><div id="log"></div></details>
+
+<script>
+"use strict";
+// Effekt-Tabelle MS-70CDR+ (aus zoom-explorer, MIT-Lizenz, (c) Thomas Hammer)
+var FXMAP = __FXMAP__;
+
+var midi = null, out = null, inp = null, devId = null;
+var numPatches = 50, perBank = 10, bank = 0, program = 0;
+var patch = null;           // {name, effects:[{on,id,params:[]}]}
+var sendTimers = {};
+
+var $ = function (id) { return document.getElementById(id); };
+function hex(a) { return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(" "); }
+function log(dir, txt) {
+  var el = $("log");
+  el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 8000);
+}
+function status(t, err) { var s = $("status"); s.textContent = t; s.className = err ? "err" : ""; }
+
+function send(bytes) {
+  if (!out) return;
+  try { out.send(bytes); log(">", hex(bytes.length > 40 ? bytes.slice(0, 40) : bytes)); }
+  catch (e) { log("!", "Senden fehlgeschlagen: " + e); }
+}
+function zoom(data) { send([0xF0, 0x52, 0x00, devId].concat(data, [0xF7])); }
+
+// ---------- Verbinden ----------
+$("connect").onclick = function () {
+  if (!navigator.requestMIDIAccess) { status("Dieser Browser kann kein Web MIDI", true); return; }
+  status("Frage MIDI-Zugriff an …");
+  navigator.requestMIDIAccess({ sysex: true }).then(function (m) {
+    midi = m;
+    pickPorts();
+    m.onstatechange = function () { if (!out || !inp) pickPorts(); };
+  }, function (e) { status("MIDI-Zugriff verweigert: " + e, true); });
+};
+
+function pickPorts() {
+  out = null; inp = null;
+  midi.outputs.forEach(function (p) { if (!out && /zoom ms/i.test(p.name)) out = p; });
+  midi.inputs.forEach(function (p) { if (!inp && /zoom ms/i.test(p.name)) inp = p; });
+  var names = [];
+  midi.outputs.forEach(function (p) { names.push(p.name); });
+  log("i", "Ausgänge: " + names.join(", "));
+  if (!out || !inp) { status("Kein Zoom-MS-Pedal gefunden", true); return; }
+  inp.onmidimessage = onMessage;
+  status("Gefunden: " + out.name + " – frage Kennung ab …");
+  send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]); // Identity Request
+}
+
+// ---------- Eingehende Nachrichten ----------
+function onMessage(ev) {
+  var d = ev.data;
+  log("<", hex(d.length > 40 ? d.slice(0, 40) : d) + (d.length > 40 ? " … (" + d.length + " Bytes)" : ""));
+  var st = d[0] & 0xF0;
+  if (d[0] === 0xF0 && d[1] === 0x7E && d[3] === 0x06 && d[4] === 0x02 && d[5] === 0x52) {
+    devId = d[6];
+    status("Verbunden (Geräte-ID " + devId.toString(16) + ")");
+    zoom([0x50]);          // Parameter-Edit-Modus an
+    zoom([0x44]);          // Bank-/Patch-Info
+    setTimeout(function () { zoom([0x33]); }, 150);   // aktuelle Bank/Program
+    setTimeout(requestPatch, 300);
+    return;
+  }
+  if (st === 0xB0 && d[1] === 0x20) { bank = d[2]; return; }
+  if (st === 0xC0) { program = d[1]; showPatchNum(); clearTimeout(sendTimers.pc); sendTimers.pc = setTimeout(requestPatch, 150); return; }
+  if (d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== devId) return;
+  var c = d[4];
+  if (c === 0x43 && d.length > 13) {
+    numPatches = d[5] + (d[6] << 7);
+    perBank = (d[11] + (d[12] << 7)) || 10;
+    showPatchNum();
+  } else if (c === 0x64 && d[5] === 0x12) {
+    parsePatch(seven2eight(d, 9, d.length - 2));
+  } else if (c === 0x64 && d[5] === 0x20 && d[6] === 0x00 && d[7] < 0x40) {
+    // Parameter am Pedal geändert
+    var slot = d[7], pn = d[8], val = d[9] + (d[10] << 7) + (d[11] << 14);
+    if (!patch || !patch.effects[slot]) return;
+    if (pn === 0) patch.effects[slot].on = val === 1;
+    else if (pn >= 2) patch.effects[slot].params[pn - 2] = val;
+    else { requestPatch(); return; }
+    render();
+  }
+}
+
+function requestPatch() { if (devId !== null) zoom([0x64, 0x13]); }
+
+// ---------- Patch-Daten (PTCF) ----------
+function seven2eight(s, start, end) {
+  var o = [], hi = 0;
+  for (var i = start; i <= end; i++) {
+    var bit = 7 - (i - start) % 8;
+    if (bit === 7) hi = s[i]; else o.push(s[i] + (((hi >> bit) & 1) << 7));
+  }
+  return new Uint8Array(o);
+}
+function i32(a, o) { return (a[o] | (a[o + 1] << 8) | (a[o + 2] << 16) | (a[o + 3] << 24)) >>> 0; }
+function str(a, o, n) { var s = ""; for (var i = 0; i < n; i++) { if (a[o + i]) s += String.fromCharCode(a[o + i]); } return s.trim(); }
+function bits(a, start, end) { // wie getNumberFromBits() in zoom-explorer
+  var sB = Math.floor(start / 8), eB = Math.floor(end / 8), sO = start % 8, eO = end % 8;
+  var sM = 0xFF >> sO, eM = (0xFF00 >> (eO + 1)) & 0xFF, v = 0;
+  for (var i = eB; i >= sB; i--) {
+    var b = a[i]; if (i === sB) b &= sM; if (i === eB) b &= eM;
+    v += b * Math.pow(2, (eB - i) * 8);
+  }
+  return Math.floor(v / Math.pow(2, 7 - eO));
+}
+var WIDTHS = [12, 12, 12, 12, 12, 8, 8, 8, 12, 8, 8, 8, 12, 8, 8, 8, 1, 1, 1];
+
+function parsePatch(p) {
+  if (str(p, 0, 4) !== "PTCF") { log("!", "Unbekanntes Patch-Format"); return; }
+  var len = i32(p, 4), numFx = i32(p, 12);
+  var name = str(p, 26, 10);
+  var o = 36 + numFx * 4, chunks = {};
+  while (o + 8 <= len && o + 8 <= p.length) {
+    var id = str(p, o, 4), cl = i32(p, o + 4);
+    chunks[id] = p.slice(o + 8, o + 8 + cl); o += 8 + cl;
+  }
+  if (chunks.NAME) name = str(chunks.NAME, 0, chunks.NAME.length) || name;
+  var fx = [], e = chunks.EDTB;
+  for (var i = 0; e && i < numFx; i++) {
+    var r = Array.prototype.slice.call(e, i * 24, i * 24 + 24).reverse();
+    var bp = r.length * 8 - 1;
+    var on = bits(r, bp, bp) === 1; bp -= 1;
+    var fid = bits(r, bp - 28, bp); bp -= 29;
+    var params = [];
+    for (var w = 0; w < WIDTHS.length && bp - WIDTHS[w] >= 0; w++) { params.push(bits(r, bp - WIDTHS[w] + 1, bp)); bp -= WIDTHS[w]; }
+    fx.push({ on: on, id: fid, params: params });
+  }
+  patch = { name: name, effects: fx };
+  render();
+}
+
+// ---------- Anzeige ----------
+function fxInfo(id) { return FXMAP[("0000000" + id.toString(16)).slice(-8)]; }
+function valText(pm, v) {
+  var vals = pm[3];
+  if (vals.length === 2 && typeof vals[0] === "number") { var n = vals[0] + v * vals[1]; return String(Math.round(n * 1000) / 1000); }
+  return vals[v] !== undefined ? vals[v] : String(v);
+}
+function showPatchNum() {
+  var n = bank * perBank + program;
+  $("patchnum").textContent = "Patch " + (n + 1) + " von " + numPatches;
+}
+
+function render() {
+  showPatchNum();
+  $("patchname").textContent = patch ? patch.name : "";
+  var box = $("slots"); box.innerHTML = "";
+  if (!patch) return;
+  patch.effects.forEach(function (fx, slot) {
+    var info = fxInfo(fx.id);
+    var card = document.createElement("div");
+    card.className = "slot" + (fx.on ? "" : " off");
+    var head = document.createElement("div"); head.className = "slothead";
+    head.innerHTML = '<span class="slotnr">' + (slot + 1) + '</span><span class="fxname"></span>';
+    head.querySelector(".fxname").textContent = fx.id === 0 ? "(leer)" : (info ? info[0] : "Effekt " + fx.id.toString(16));
+    if (fx.id !== 0) {
+      var t = document.createElement("button");
+      t.className = "toggle" + (fx.on ? " on" : ""); t.textContent = fx.on ? "AN" : "AUS";
+      t.onclick = function () { fx.on = !fx.on; setParam(slot, 0, fx.on ? 1 : 0, true); render(); };
+      head.appendChild(t);
+    }
+    card.appendChild(head);
+    if (info) info[1].forEach(function (pm, pi) {
+      if (pi >= fx.params.length) return;
+      var row = document.createElement("div"); row.className = "param";
+      var nm = document.createElement("span"); nm.className = "pname"; nm.textContent = pm[0];
+      var sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
+      var vl = document.createElement("span"); vl.className = "pval"; vl.textContent = valText(pm, fx.params[pi]);
+      sl.oninput = function () { var v = +sl.value; fx.params[pi] = v; vl.textContent = valText(pm, v); setParam(slot, pi + 2, v); };
+      row.appendChild(nm); row.appendChild(sl); row.appendChild(vl); card.appendChild(row);
+    });
+    box.appendChild(card);
+  });
+}
+
+// ---------- Senden ----------
+function setParam(slot, pn, v, now) {
+  var key = slot + ":" + pn;
+  var go = function () { zoom([0x64, 0x20, 0x00, slot, pn, v & 0x7F, (v >> 7) & 0x7F, (v >> 14) & 0x7F, 0, 0]); };
+  if (now) { go(); return; }
+  if (sendTimers[key]) { sendTimers[key + "p"] = go; return; }   // max. ca. 30 Nachrichten/s je Regler
+  go();
+  sendTimers[key] = setTimeout(function () { sendTimers[key] = null; var f = sendTimers[key + "p"]; sendTimers[key + "p"] = null; if (f) f(); }, 33);
+}
+
+function selectPatch(n) {
+  if (devId === null) return;
+  n = (n + numPatches) % numPatches;
+  bank = Math.floor(n / perBank); program = n % perBank;
+  send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]);
+  showPatchNum();
+  setTimeout(requestPatch, 250);
+}
+$("prev").onclick = function () { selectPatch(bank * perBank + program - 1); };
+$("next").onclick = function () { selectPatch(bank * perBank + program + 1); };
+$("reload").onclick = function () { zoom([0x33]); setTimeout(requestPatch, 150); };
+window.addEventListener("pagehide", function () { if (devId !== null) zoom([0x51]); });
+</script>
+</body>
+</html>
