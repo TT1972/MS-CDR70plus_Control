@@ -120,7 +120,25 @@ The library is stored in the app's website data. It is lost if the browser app i
 
 ---
 
-## 8. Troubleshooting
+## 8. MIDI controller (knobs for sliders)
+
+You can control sliders and ON/OFF buttons with a hardware MIDI controller, e.g. a Midi Fighter Twister or the knobs of a synthesizer. The controller must be connected to the same iPad as the pedal (USB hub or docking station). It must send MIDI control change (CC) messages; everything else is ignored.
+
+1. ☰ → **MIDI controller**: choose the controller in the list. A **Learn** button appears in the top bar.
+2. Tap **Learn**. All sliders and ON/OFF buttons get a dashed frame.
+3. Tap a slider (or an ON/OFF button), then turn the knob (or press the button) on the controller. The parameter name turns turquoise with a dot: it is assigned. Repeat for more sliders.
+4. Tap **Done**.
+
+Turning the knob now moves the slider and the pedal parameter over the slider's full range. A button value of 64 or more switches the effect on, below 64 off. Each control can be assigned to only one target; assigning it again moves it.
+
+Options in ☰ → MIDI controller:
+- **Knob follows the position in the chain** (default): a knob controls e.g. the first parameter of effect 2, whatever effect is there. **…the effect type**: a knob controls e.g. the delay time of any patch that contains this delay.
+- **Send values back (LED rings)**: sends the current values to the controller, so the LED rings of a Midi Fighter Twister show them. Leave it off for synthesizers, which would change their sound.
+- The list shows all assignments; **Remove** deletes one, **Clear all assignments** deletes all.
+
+Changes by the controller are like changes on the screen: they are played on the pedal and only stored with **Store**.
+
+## 9. Troubleshooting
 
 | Problem | What to do |
 |---|---|
@@ -134,6 +152,6 @@ The **Session trace** (☰, bottom) records connects and app switches and surviv
 
 ---
 
-## 9. Credits
+## 10. Credits
 
 Protocol, effect table and patch handling are based on [zoom-explorer](https://github.com/thammer/zoom-explorer) by Thomas Hammer (MIT License).

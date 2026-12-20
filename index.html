@@ -81,6 +81,13 @@
   select { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; min-height:36px; font-size:16px; padding:0 8px; }
   textarea { width:100%; min-height:90px; background:#0e0f12; color:var(--fg); border:1px solid var(--line); border-radius:10px; font:12px ui-monospace, Menlo, monospace; padding:8px; }
   .note { color:var(--dim); font-size:13px; margin:6px 0 0; }
+  .param.mapped .pname { color:var(--acc); }
+  .param.mapped .pname::before { content:"● "; }
+  .toggle.mapped { box-shadow:inset 0 -3px 0 var(--acc); }
+  body.learning #slots input[type=range], body.learning #slots .toggle { outline:2px dashed var(--warn); outline-offset:2px; border-radius:8px; }
+  body.learning #slots .target { outline:3px solid var(--warn) !important; }
+  .maprow { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .maprow span { flex:1; }
   #log { white-space:pre-wrap; font:11px ui-monospace, Menlo, monospace; max-height:260px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; color:var(--dim); }
 
   /* dialog */
@@ -101,6 +108,7 @@
   <button id="next" aria-label="Next patch">▶</button>
   <button id="bypass">Bypass</button>
   <button id="store" title="Store edits in this patch slot">Store</button>
+  <button id="learn" title="Assign controller knobs to sliders" style="display:none">Learn</button>
   <button id="menu" aria-label="Library and settings">☰</button>
 </div>
 <div id="status"></div>
@@ -165,6 +173,21 @@
       <p class="note">Opens the Files app, including Google Drive or iCloud if installed. Accepts .zptc patch files (also from sym.bios.is) and library files.</p>
       <textarea id="pasteBox" placeholder="…or paste a patch or library text here"></textarea>
       <div class="row"><button id="pasteImport">Import pasted text</button></div>
+    </section>
+    <section>
+      <h3>MIDI controller</h3>
+      <div class="row">
+        <select id="ctlSel"><option value="">None</option></select>
+        <label class="note" style="margin:0"><input type="checkbox" id="ctlFb"> Send values back (LED rings)</label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="note" style="margin:0">Knob follows
+          <select id="ctlMode"><option value="pos">the position in the chain</option><option value="fx">the effect type</option></select>
+        </label>
+      </div>
+      <p class="note">Choose a controller (e.g. a Midi Fighter Twister), then tap <b>Learn</b> in the top bar, tap a slider or an ON/OFF button and turn or press a control.</p>
+      <div id="mapList" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px"><button class="small danger" id="mapClear">Clear all assignments</button></div>
     </section>
     <section>
       <h3>Help</h3>
@@ -262,12 +285,13 @@ function connect() {
   if (!navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the MIDIWeb Browser app.", true); $("connect").style.display = "inline-block"; return; }
   navigator.requestMIDIAccess({ sysex: true }).then(m => {
     midi = m; pickPorts();
-    m.onstatechange = () => { if (!out || !inp || out.state !== "connected") pickPorts(); };
+    m.onstatechange = () => { if (!out || !inp || out.state !== "connected") pickPorts(); else pickCtl(); };
   }, e => { status("MIDI access denied: " + e, true); $("connect").style.display = "inline-block"; });
 }
 $("connect").onclick = connect;
 
 function pickPorts() {
+  pickCtl();
   out = null; inp = null; devId = null; $("dot").className = "";
   midi.outputs.forEach(p => { if (!out && /zoom ms/i.test(p.name) && p.state !== "disconnected") out = p; });
   midi.inputs.forEach(p => { if (!inp && /zoom ms/i.test(p.name) && p.state !== "disconnected") inp = p; });
@@ -477,17 +501,20 @@ function render() {
     if (fx.id !== 0) {
       const t = document.createElement("button");
       t.className = "toggle small" + (fx.on ? " on" : ""); t.textContent = fx.on ? "ON" : "OFF";
-      t.onclick = () => { fx.on = !fx.on; setParam(slot, 0, fx.on ? 1 : 0, true); if (bypassed && fx.on) bypassed = null; setEdited(); render(); };
+      t.dataset.slot = slot;
+      if (findMap(slot, -1, fx.id)) t.classList.add("mapped");
+      t.onclick = () => { if (learning) { setTarget(slot, -1, t); return; } fx.on = !fx.on; setParam(slot, 0, fx.on ? 1 : 0, true); if (bypassed && fx.on) bypassed = null; setEdited(); render(); };
       head.appendChild(t);
     }
     card.appendChild(head);
     if (inf) inf[1].forEach((pm, pi) => {
       if (pi >= fx.params.length) return;
-      const row = document.createElement("div"); row.className = "param";
+      const row = document.createElement("div"); row.className = "param" + (findMap(slot, pi, fx.id) ? " mapped" : ""); row.dataset.pi = pi;
       const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
       const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
       const vl = document.createElement("span"); vl.className = "pval"; vl.textContent = valText(pm, fx.params[pi]);
-      sl.oninput = () => { const v = +sl.value; fx.params[pi] = v; vl.textContent = valText(pm, v); setParam(slot, pi + 2, v); if (!edited) setEdited(); };
+      sl.addEventListener("pointerdown", e => { if (learning) { e.preventDefault(); setTarget(slot, pi, sl); } });
+      sl.oninput = () => { if (learning) { sl.value = fx.params[pi]; setTarget(slot, pi, sl); return; } const v = +sl.value; feedback(slot, pi, v); fx.params[pi] = v; vl.textContent = valText(pm, v); setParam(slot, pi + 2, v); if (!edited) setEdited(); };
       row.append(pn, sl, vl); card.appendChild(row);
     });
     box.appendChild(card);
@@ -497,6 +524,7 @@ function render() {
     add.onclick = () => pickEffect("Add effect", null, id => addEffect(n, id));
     box.appendChild(add);
   }
+  feedbackAll();
 }
 
 // drag and drop by the grip
@@ -903,7 +931,7 @@ async function restoreSet(items) {
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]); edited = false; await sleep(250); await requestPatch();
 }
 const showTrace = () => { let l = []; try { l = JSON.parse(localStorage.getItem(TRACEKEY) || "[]"); } catch (e) {} $("trace").textContent = l.join("\n") || "(empty)"; return l.join("\n"); };
-$("menu").onclick = () => { openItem = null; drawLib(); showTrace(); open("ovLib"); };
+$("menu").onclick = () => { openItem = null; drawLib(); drawMaps(); showTrace(); open("ovLib"); };
 $("logCopy").onclick = () => copy("MS-70CDR+ Control MIDI log (newest first, full bytes)\n" + fullLog.join("\n"), "MIDI log");
 $("traceCopy").onclick = () => copy(showTrace(), "Trace");
 $("traceClear").onclick = () => { try { localStorage.removeItem(TRACEKEY); } catch (e) {} showTrace(); };
@@ -983,11 +1011,135 @@ $("fileOpen").onchange = e => {
 $("pasteImport").onclick = () => importText($("pasteBox").value);
 
 // pause all MIDI while the app is in the background, reconnect when it comes back
+// ---------- MIDI controller mapping ----------
+const MAPKEY = "ms70cdrp.ctlmap.v1", CTLKEY = "ms70cdrp.ctl.v1";
+let ctlIn = null, ctlOut = null, learning = false, target = null;
+let ctlCfg = { name: "", fb: false, mode: "pos" };
+try { Object.assign(ctlCfg, JSON.parse(localStorage.getItem(CTLKEY) || "{}")); } catch (e) { /* ignore */ }
+let maps = [];
+try { maps = JSON.parse(localStorage.getItem(MAPKEY) || "[]"); } catch (e) { maps = []; }
+const saveCtl = () => { try { localStorage.setItem(CTLKEY, JSON.stringify(ctlCfg)); localStorage.setItem(MAPKEY, JSON.stringify(maps)); } catch (e) { /* ignore */ } };
+const isPedalPort = p => /zoom ms/i.test(p.name);
+
+// where a mapping points to in the current patch: slot number or -1
+function mapSlot(m) {
+  if (!patch) return -1;
+  if (ctlCfg.mode === "fx") return patch.effects.findIndex(fx => fx.id === m.fx);
+  return m.slot < patch.effects.length ? m.slot : -1;
+}
+function findMap(slot, pi, fxId) {
+  return maps.find(m => m.pi === pi && (ctlCfg.mode === "fx" ? m.fx === fxId : m.slot === slot));
+}
+function pickCtl() {
+  if (ctlIn) ctlIn.onmidimessage = null;
+  ctlIn = null; ctlOut = null;
+  const sel = $("ctlSel"), found = [];
+  if (midi) midi.inputs.forEach(p => { if (!isPedalPort(p) && p.state !== "disconnected") found.push(p.name); });
+  sel.innerHTML = '<option value="">None</option>';
+  const all = found.slice(); if (ctlCfg.name && all.indexOf(ctlCfg.name) < 0) all.push(ctlCfg.name);
+  all.forEach(n => { const o = document.createElement("option"); o.value = n; o.textContent = n + (found.indexOf(n) < 0 ? " (not connected)" : ""); sel.appendChild(o); });
+  sel.value = ctlCfg.name;
+  if (midi && ctlCfg.name) {
+    midi.inputs.forEach(p => { if (!ctlIn && p.name === ctlCfg.name && p.state !== "disconnected") ctlIn = p; });
+    midi.outputs.forEach(p => { if (!ctlOut && p.name === ctlCfg.name && p.state !== "disconnected") ctlOut = p; });
+  }
+  if (ctlIn) ctlIn.onmidimessage = onCtl;
+  $("learn").style.display = ctlCfg.name ? "" : "none";
+  if (!ctlCfg.name && learning) setLearning(false);
+}
+function setLearning(on) {
+  learning = on; target = null;
+  document.body.classList.toggle("learning", on);
+  $("learn").className = on ? "warn" : "";
+  $("learn").textContent = on ? "Done" : "Learn";
+  document.querySelectorAll("#slots .target").forEach(x => x.classList.remove("target"));
+  status(on ? (ctlIn ? "Learn: tap a slider or ON/OFF, then turn or press a control." : "Controller not connected.") : "");
+}
+function setTarget(slot, pi, el) {
+  const fx = patch && patch.effects[slot]; if (!fx) return;
+  target = { slot, pi, fx: fx.id };
+  document.querySelectorAll("#slots .target").forEach(x => x.classList.remove("target"));
+  el.classList.add("target");
+  const inf = fxInfo(fx.id);
+  status("Learn: now turn or press a control for " + (inf ? inf[0] : "effect") + " – " + (pi < 0 ? "ON/OFF" : (inf && inf[1][pi] ? inf[1][pi][0] : "parameter " + (pi + 1))) + ".");
+}
+function onCtl(ev) {
+  const d = ev.data;
+  if (!active || (d[0] & 0xF0) !== 0xB0 || d.length < 3) return;   // only control changes
+  const ch = d[0] & 0x0F, cc = d[1], val = d[2];
+  if (learning) {
+    if (!target) return;
+    maps = maps.filter(m => !(m.ch === ch && m.cc === cc) && !(m.pi === target.pi && (ctlCfg.mode === "fx" ? m.fx === target.fx : m.slot === target.slot)));
+    maps.push({ ch, cc, slot: target.slot, pi: target.pi, fx: target.fx });
+    saveCtl();
+    const t = target; target = null;
+    render(); drawMaps();
+    status("Assigned CC " + cc + " (channel " + (ch + 1) + "). Tap the next slider, or Done.");
+    const el = t.pi < 0 ? document.querySelector('#slots .toggle[data-slot="' + t.slot + '"]') : document.querySelector('#slots .slot[data-slot="' + t.slot + '"] .param[data-pi="' + t.pi + '"]');
+    if (el) el.classList.add("mapped");
+    return;
+  }
+  const m = maps.find(x => x.ch === ch && x.cc === cc); if (!m) return;
+  const slot = mapSlot(m); if (slot < 0) return;
+  const fx = patch.effects[slot]; if (!fx || fx.id === 0) return;
+  if (m.pi < 0) {
+    const on = val >= 64; if (on === fx.on) return;
+    fx.on = on; setParam(slot, 0, on ? 1 : 0, true); if (bypassed && on) bypassed = null; setEdited(); render(); return;
+  }
+  const inf = fxInfo(fx.id), pm = inf && inf[1][m.pi];
+  if (!pm || m.pi >= fx.params.length) return;
+  const v = Math.round(val / 127 * pm[1]);
+  if (fx.params[m.pi] === v) return;
+  fx.params[m.pi] = v; setParam(slot, m.pi + 2, v); if (!edited) setEdited();
+  const row = document.querySelector('#slots .slot[data-slot="' + slot + '"] .param[data-pi="' + m.pi + '"]');
+  if (row) { row.querySelector("input").value = v; row.querySelector(".pval").textContent = valText(pm, v); }
+}
+function feedbackSend(m, v) {
+  if (!ctlOut || !ctlCfg.fb || !active) return;
+  try { ctlOut.send([0xB0 | m.ch, m.cc, v]); } catch (e) { /* ignore */ }
+}
+function feedback(slot, pi, v) {
+  if (!ctlOut || !ctlCfg.fb || !patch) return;
+  const fx = patch.effects[slot]; const m = fx && findMap(slot, pi, fx.id); if (!m) return;
+  const inf = fxInfo(fx.id), pm = inf && inf[1][pi];
+  if (pm && pm[1] > 0) feedbackSend(m, Math.round(v / pm[1] * 127));
+}
+function feedbackAll() {
+  if (!ctlOut || !ctlCfg.fb || !patch) return;
+  maps.forEach(m => {
+    const slot = mapSlot(m), fx = slot >= 0 && patch.effects[slot]; if (!fx) return;
+    if (m.pi < 0) { feedbackSend(m, fx.on ? 127 : 0); return; }
+    const inf = fxInfo(fx.id), pm = inf && inf[1][m.pi];
+    if (pm && pm[1] > 0 && m.pi < fx.params.length) feedbackSend(m, Math.round(fx.params[m.pi] / pm[1] * 127));
+  });
+}
+function drawMaps() {
+  const box = $("mapList"); box.innerHTML = "";
+  if (!maps.length) { box.innerHTML = '<p class="note">No assignments yet.</p>'; return; }
+  maps.forEach((m, i) => {
+    const r = document.createElement("div"); r.className = "maprow";
+    const inf = fxInfo(m.fx), what = m.pi < 0 ? "ON/OFF" : (inf && inf[1][m.pi] ? inf[1][m.pi][0] : "parameter " + (m.pi + 1));
+    const sp = document.createElement("span");
+    sp.textContent = "CC " + m.cc + " / ch " + (m.ch + 1) + " → " + (ctlCfg.mode === "fx" ? (inf ? inf[0] : "effect") : "effect " + (m.slot + 1) + " (" + (inf ? inf[0] : "?") + ")") + ": " + what;
+    const del = document.createElement("button"); del.className = "small"; del.textContent = "Remove";
+    del.onclick = () => { maps.splice(i, 1); saveCtl(); drawMaps(); render(); };
+    r.append(sp, del); box.appendChild(r);
+  });
+}
+$("ctlSel").onchange = () => { ctlCfg.name = $("ctlSel").value; saveCtl(); pickCtl(); };
+$("ctlFb").checked = ctlCfg.fb;
+$("ctlFb").onchange = () => { ctlCfg.fb = $("ctlFb").checked; saveCtl(); feedbackAll(); };
+$("ctlMode").value = ctlCfg.mode;
+$("ctlMode").onchange = () => { ctlCfg.mode = $("ctlMode").value; saveCtl(); drawMaps(); render(); };
+$("mapClear").onclick = async () => { if (maps.length && await confirmIt("Remove all " + maps.length + " controller assignments?", "Remove")) { maps = []; saveCtl(); drawMaps(); render(); } };
+$("learn").onclick = () => setLearning(!learning);
+
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     active = false;
     trace("hidden");
     if (inp) inp.onmidimessage = null;
+    if (ctlIn) ctlIn.onmidimessage = null;
     waiters.splice(0).forEach(w => { clearTimeout(w.t); w.resolve(null); });
     Object.keys(timers).forEach(k => { if (timers[k] && typeof timers[k] === "number") clearTimeout(timers[k]); timers[k] = null; });
   } else {
