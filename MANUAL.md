@@ -1,0 +1,137 @@
+# MS-70CDR+ Control – User Manual
+
+MS-70CDR+ Control is a web page that controls a Zoom MS-70CDR+ effects pedal over USB MIDI. It runs in any browser with Web MIDI and SysEx support. On an iPad this is the app **Web MIDI Browser**.
+
+Page: https://tt1972.github.io/MS-CDR70plus_Control/
+
+---
+
+## 1. Setup
+
+1. Connect the MS-70CDR+ to the iPad (or computer) via USB, directly or through a hub or docking station.
+2. iPad: install **Web MIDI Browser** from the App Store, open its settings and enable **SysEx**.
+3. Open the page address in Web MIDI Browser. The page connects to the pedal by itself. The dot at the top left turns turquoise when the pedal is connected. If it stays red, check the cable and tap **Connect**.
+4. **Recommended:** switch **Auto Save off** in the pedal's settings. With Auto Save on, the pedal stores every change into the current patch slot after a few seconds, even without tapping Store. With Auto Save off, nothing is stored until you tap **Store**.
+5. Optional: add the page as a favourite in Web MIDI Browser.
+
+**Tip:** Web MIDI Browser is an old app and is closed by iPadOS when it goes to the background. To use another app at the same time, open it in **Split View** or **Slide Over** instead of switching apps.
+
+---
+
+## 2. The top bar
+
+| Element | Function |
+|---|---|
+| ● | Connection status: turquoise = pedal connected, red = not connected |
+| ◀ ▶ | Previous / next patch |
+| Patch number and name | Tap to open the **patch overview** |
+| *edited* | Shown when the current patch has changes that are not stored |
+| **Bypass** | Turns all active effects off; tap again to turn exactly those effects back on |
+| **Store** | Stores the current chain into a slot of your choice |
+| ☰ | Opens the **library** and tools |
+
+Below the bar, a status line shows progress and messages.
+
+---
+
+## 3. Playing and editing a patch
+
+Each effect of the chain is shown as a card, in the order of the chain.
+
+- **ON / OFF** turns the effect on or off.
+- **Sliders** set the parameters. Names and values are shown as on the pedal (note values such as 1/4, 1/8T = triplet, 1/4. = dotted).
+- **Turquoise frame:** the effect currently shown on the pedal's display. Tap a card (not a button) to show that effect on the pedal. Selecting an effect on the pedal moves the frame as well.
+- Changes made on the pedal itself (knobs, switches) appear on the page automatically.
+
+All changes go to the pedal's edit buffer first. They are kept only if you tap **Store** (or if Auto Save is on).
+
+---
+
+## 4. Building effect chains
+
+### Reorder effects
+- **Drag:** hold the ⠿ grip at the top left of a card and drag it onto another position. The target lights up orange; release to move the effect there.
+- **Arrows:** ◀ ▶ on a card swap it with its neighbour.
+
+### Change, add, remove
+Tap **⋯** on a card:
+- **Change effect** – choose another effect for this position.
+- **Add effect after** – insert a new effect behind this one.
+- **Remove** – delete the effect (not possible for the last remaining effect, since the pedal needs at least one).
+
+**+ Add effect** at the end of the chain appends an effect. A chain can hold up to 6 effects. The effect picker is sorted by category: Dynamics, Filter, Modulation, SFX, Delay, Reverb.
+
+### Rename a patch
+☰ → *Current patch* → type a name (up to 28 characters) → **Rename**.
+
+### Start a new chain
+☰ → **Start a new chain** → choose the first effect. The current patch is replaced by a chain with just this effect and the name "New chain". Then add more effects and tap **Store**.
+
+---
+
+## 5. Storing
+
+Tap **Store**:
+- At the top you see what will be stored (name and chain).
+- Below, you see what is **currently stored** in the selected slot. The current slot is preselected.
+- Tap any slot in the grid to select it; its content is read from the pedal and shown.
+- Tap **Store in slot N** and confirm. If you chose another slot, the pedal switches to that slot afterwards.
+
+Turn Bypass off before storing, otherwise the patch would be stored with all effects off.
+
+---
+
+## 6. Patch overview
+
+Tap the patch name in the top bar. All slots are shown with number and name; the current one is framed. Tap a slot to switch to it. Names are read from the pedal the first time the overview opens; **Refresh** reads them again.
+
+If the current patch has unsaved changes, the page asks before switching.
+
+---
+
+## 7. Library (☰)
+
+The library is an archive on the iPad, separate from the pedal. Nothing in the library changes the pedal unless you write it there.
+
+### Current patch
+- **Save to library** – keeps a copy of the current patch (an unchanged patch is not saved twice).
+- **Save file…** – opens the share sheet; choose *Save to Files* to store a `.70cdrp.zptc` file, e.g. on the iPad or in Google Drive.
+- **Copy as text** – copies the patch as text, e.g. to paste into a note.
+
+### Saved patches
+Tap a name to show its actions:
+- **Try on pedal** – plays the patch right away without storing it.
+- **Write to slot** – stores it permanently into the chosen slot (its original slot is preselected).
+- **Save file…** / **Delete**.
+
+### Backups
+- **Back up all patches from pedal** reads every slot and keeps them as one backup group.
+- Open a backup group to see its patches. **Restore to pedal** writes every patch back to its original slot (after a confirmation). **Delete this backup** removes the group from the library.
+- Make a fresh backup before restoring or experimenting.
+
+### Export and import
+- **Copy library as text** / **Save library file…** exports the whole library as one `.json` file. A `.zptc` file always holds exactly one patch, so a collection needs this container format.
+- **Open file…** imports `.zptc` patch files (also from sym.bios.is) and library `.json` files from the Files app, including Google Drive or iCloud.
+- Pasted text (patch or library) can be imported with **Import pasted text**.
+
+The library is stored in the app's website data. It is lost if Web MIDI Browser is deleted or its data is cleared, so keep a library file in Files or Google Drive.
+
+---
+
+## 8. Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| Red dot, "No Zoom MS pedal found" | Check the USB connection, then tap **Connect** or reload the page. |
+| Page does not react after switching apps | Web MIDI Browser was closed by iPadOS. Close it completely and open it again. Use Split View to avoid this. |
+| A change does not arrive on the pedal | ☰ → **Copy MIDI log** and send the text to whoever maintains the page. |
+| A patch was overwritten unexpectedly | Auto Save is probably on. Restore the patch from a backup (☰ → backup → patch → Write to slot) and turn Auto Save off. |
+| New version not visible | GitHub Pages caches the page for up to 10 minutes. Reload later. |
+
+The **Session trace** (☰, bottom) records connects and app switches and survives crashes. **Copy trace** copies it for troubleshooting.
+
+---
+
+## 9. Credits
+
+Protocol, effect table and patch handling are based on [zoom-explorer](https://github.com/thammer/zoom-explorer) by Thomas Hammer (MIT License).
