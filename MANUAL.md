@@ -131,6 +131,8 @@ You can control sliders and ON/OFF buttons with a hardware MIDI controller, e.g.
 
 Turning the knob now moves the slider and the pedal parameter over the slider's full range. A button value of 64 or more switches the effect on, below 64 off. Each control can be assigned to only one target; assigning it again moves it.
 
+To remove an assignment, tap **Learn**, tap the assigned slider or ON/OFF button and then **Unassign** in the line below the top bar. You can also remove assignments in the list under ☰ → MIDI controller.
+
 Options in ☰ → MIDI controller:
 - **Knob follows the position in the chain** (default): a knob controls e.g. the first parameter of effect 2, whatever effect is there. **…the effect type**: a knob controls e.g. the delay time of any patch that contains this delay.
 - **Send values back (LED rings)**: sends the current values to the controller, so the LED rings of a Midi Fighter Twister show them. Leave it off for synthesizers, which would change their sound.

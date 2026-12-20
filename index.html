@@ -1062,6 +1062,13 @@ function setTarget(slot, pi, el) {
   el.classList.add("target");
   const inf = fxInfo(fx.id);
   status("Learn: now turn or press a control for " + (inf ? inf[0] : "effect") + " – " + (pi < 0 ? "ON/OFF" : (inf && inf[1][pi] ? inf[1][pi][0] : "parameter " + (pi + 1))) + ".");
+  const m = findMap(slot, pi, fx.id);
+  if (m) {
+    const b = document.createElement("button"); b.className = "small"; b.id = "unassign"; b.style.marginLeft = "10px";
+    b.textContent = "Unassign (CC " + m.cc + ")";
+    b.onclick = () => { maps.splice(maps.indexOf(m), 1); saveCtl(); target = null; render(); drawMaps(); status("Assignment removed. Tap the next slider, or Done."); };
+    $("status").appendChild(b);
+  }
 }
 function onCtl(ev) {
   const d = ev.data;
