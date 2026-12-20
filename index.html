@@ -620,10 +620,28 @@ function drawLib() {
     det.appendChild(sum);
     const del = document.createElement("button"); del.className = "small danger"; del.textContent = "Delete this backup";
     del.onclick = async () => { if (await confirmIt("Delete this whole backup (" + items.length + " patches)?", "Delete")) { saveLib(loadLib().filter(it => it.set !== set)); openItem = null; drawLib(); } };
+    const rs = document.createElement("button"); rs.className = "small warn"; rs.textContent = "Restore to pedal";
+    rs.onclick = () => restoreSet(items.map(x => x[0]));
     items.forEach(([it, idx]) => det.appendChild(libRow(it, idx)));
-    const dr = document.createElement("div"); dr.className = "row"; dr.style.marginTop = "8px"; dr.appendChild(del); det.appendChild(dr);
+    const dr = document.createElement("div"); dr.className = "row"; dr.style.marginTop = "8px"; dr.append(rs, del); det.appendChild(dr);
     box.appendChild(det);
   });
+}
+// write every patch of a backup back to the slot it came from
+async function restoreSet(items) {
+  if (devId === null) { await info("Connect the pedal first."); return; }
+  const jobs = items.map(it => { const m = /slot (\d+)/.exec(it.note || ""); return m ? [it, +m[1] - 1] : null; }).filter(j => j && j[1] < numPatches);
+  if (!jobs.length) { await info("This backup has no slot numbers, so it cannot be restored automatically."); return; }
+  if (!(await confirmIt("Write " + jobs.length + " patches back to their original slots? Every one of these slots on the pedal will be overwritten. Tip: make a fresh backup first.", "Restore all"))) return;
+  $("ovLib").classList.remove("open");
+  let ok = 0, failed = [];
+  for (const [it, s] of jobs) {
+    status("Writing patch " + (s + 1) + " (" + (ok + failed.length + 1) + " of " + jobs.length + ") …");
+    if (await uploadToSlot(unb64(it.data), s)) { ok++; names[s] = it.name; } else failed.push(s + 1);
+    await sleep(60);
+  }
+  status("Restore done: " + ok + " of " + jobs.length + " written." + (failed.length ? " Not confirmed: slots " + failed.join(", ") + "." : ""), failed.length > 0);
+  send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]); edited = false; await sleep(250); await requestPatch();
 }
 $("menu").onclick = () => { openItem = null; drawLib(); open("ovLib"); };
 $("libSave").onclick = async () => {
@@ -687,8 +705,8 @@ function importText(t) {
     const j = JSON.parse(t);
     if (j && j.format === "ms70cdrp-library" && Array.isArray(j.patches)) {
       const l = loadLib(); let n = 0;
-      j.patches.forEach(p => { if (p && typeof p.data === "string" && typeof p.name === "string") { l.push({ name: p.name, data: p.data, saved: String(p.saved || ""), note: String(p.note || "") }); n++; } });
-      saveLib(l); drawLib(); status(n + " patches imported."); return;
+      j.patches.forEach(p => { if (p && typeof p.data === "string" && typeof p.name === "string") { const e = { name: p.name, data: p.data, saved: String(p.saved || ""), note: String(p.note || "") }; if (typeof p.set === "string") e.set = p.set; if (!l.some(x => x.data === e.data && x.set === e.set)) { l.push(e); n++; } } });
+      saveLib(l); drawLib(); status(n + " patches imported" + (n < j.patches.length ? " (" + (j.patches.length - n) + " were already there)." : ".")); return;
     }
   } catch (e) { /* fall through */ }
   status("This text is not a patch or library.", true);
