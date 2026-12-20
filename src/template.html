@@ -1,257 +1,656 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>MS-70CDR+ Steuerung</title>
-<meta name="claude:search" content="Steuerseite für ein Zoom-MS-Plus-Effektpedal über Web MIDI. Man wechselt Patches, schaltet Effekte an und aus und verstellt jeden Parameter mit Schiebereglern. Dunkle, kartenbasierte Oberfläche für Tablets, ähnlich einem Patch-Editor.">
+<title>MS-70CDR+ Control</title>
+<meta name="claude:search" content="Web MIDI control page for a Zoom MS Plus effects pedal. Switch patches from an overview grid, turn effects on and off, bypass the whole chain, reorder effects, adjust every parameter with sliders, and keep a local patch library with import and export. Dark, compact tablet interface similar to a patch editor.">
 <style>
-  :root { --bg:#14161a; --card:#1e2127; --line:#2c3038; --fg:#e8e9ec; --dim:#8b909a; --acc:#4fb3a9; --off:#5a5f69; --err:#e0685c; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root { --bg:#14161a; --card:#1e2127; --line:#2c3038; --fg:#e8e9ec; --dim:#8b909a; --acc:#4fb3a9; --warn:#e0a85c; --err:#e0685c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; min-width:0; }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; }
-  header { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  h1 { font-size:18px; margin:0; font-weight:600; flex:1; }
-  #status { color:var(--dim); font-size:14px; }
-  #status.err { color:var(--err); }
-  button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:10px 16px; font-size:16px; min-height:44px; }
+  button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:0 14px; font-size:15px; min-height:44px; font-family:inherit; }
   button:active { background:var(--line); }
-  button.primary { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
-  #patchbar { display:flex; align-items:center; gap:12px; padding:16px 18px; }
-  #patchbar button { font-size:22px; width:64px; }
-  #patchinfo { flex:1; text-align:center; }
-  #patchnum { color:var(--dim); font-size:14px; }
-  #patchname { font-size:24px; font-weight:600; min-height:32px; }
-  #slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:14px; padding:0 18px 18px; }
-  .slot { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  button:disabled { opacity:.4; }
+  button.on { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
+  button.warn { background:var(--warn); border-color:var(--warn); color:#1a1206; font-weight:600; }
+  button.danger { color:var(--err); }
+  button.small { min-height:36px; padding:0 10px; font-size:14px; }
+
+  /* compact top bar */
+  #bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--bg); border-bottom:1px solid var(--line); }
+  #dot { width:12px; height:12px; border-radius:50%; background:var(--err); flex:none; margin:0 4px; }
+  #dot.ok { background:var(--acc); }
+  #connect { display:none; }
+  #prev, #next { width:48px; font-size:18px; padding:0; flex:none; }
+  #patchbtn { flex:1; display:flex; align-items:center; gap:10px; text-align:left; overflow:hidden; }
+  #patchnum { color:var(--dim); font-size:14px; font-variant-numeric:tabular-nums; flex:none; }
+  #patchname { font-size:18px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #edited { color:var(--warn); font-size:13px; flex:none; display:none; }
+  #status { padding:4px 14px; color:var(--dim); font-size:13px; }
+  #status:empty { display:none; }
+  #status.err { color:var(--err); }
+
+  #slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px,1fr)); gap:12px; padding:12px; }
+  .slot { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
   .slot.off { opacity:.55; }
-  .slothead { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
-  .slotnr { color:var(--dim); font-size:13px; }
-  .fxname { flex:1; font-weight:600; font-size:17px; }
-  .toggle { min-width:70px; }
-  .toggle.on { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
-  .param { display:grid; grid-template-columns:72px 1fr 64px; align-items:center; gap:8px; padding:4px 0; }
+  .slothead { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .slotnr { color:var(--dim); font-size:13px; width:16px; }
+  .fxname { flex:1; font-weight:600; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mv { width:36px; padding:0; }
+  .toggle { min-width:62px; }
+  .param { display:grid; grid-template-columns:70px minmax(0,1fr) 62px; align-items:center; gap:8px; }
   .pname { font-size:13px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .pval { font-size:14px; text-align:right; font-variant-numeric:tabular-nums; }
-  input[type=range] { width:100%; height:32px; accent-color:var(--acc); }
-  details { margin:0 18px 18px; color:var(--dim); font-size:12px; }
-  #log { white-space:pre-wrap; font-family:ui-monospace, Menlo, monospace; max-height:240px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; }
-  .hint { padding:0 18px 12px; color:var(--dim); font-size:13px; }
+  .pval { font-size:14px; text-align:right; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  input[type=range] { width:100%; height:34px; accent-color:var(--acc); }
+
+  /* overlays */
+  .overlay { position:fixed; inset:0; z-index:10; background:var(--bg); display:none; flex-direction:column; }
+  .overlay.open { display:flex; }
+  .ohead { display:flex; align-items:center; gap:8px; padding:6px 10px; border-bottom:1px solid var(--line); }
+  .ohead h2 { flex:1; margin:0 4px; font-size:17px; }
+  .obody { flex:1; overflow:auto; padding:12px; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:8px; }
+  .pcell { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; min-height:60px; padding:6px 10px; }
+  .pcell .n { color:var(--dim); font-size:12px; }
+  .pcell .t { font-size:15px; font-weight:600; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pcell.cur { border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc); }
+  section { margin-bottom:22px; }
+  section h3 { margin:0 0 8px; font-size:14px; color:var(--dim); font-weight:600; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .libitem { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .libitem .t { flex:1 1 160px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .libitem .d { color:var(--dim); font-size:12px; font-weight:400; display:block; }
+  select { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; min-height:36px; font-size:16px; padding:0 8px; }
+  textarea { width:100%; min-height:90px; background:#0e0f12; color:var(--fg); border:1px solid var(--line); border-radius:10px; font:12px ui-monospace, Menlo, monospace; padding:8px; }
+  .note { color:var(--dim); font-size:13px; margin:6px 0 0; }
+  #log { white-space:pre-wrap; font:11px ui-monospace, Menlo, monospace; max-height:260px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; color:var(--dim); }
+
+  /* dialog */
+  #dlg { position:fixed; inset:0; z-index:20; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:16px; }
+  #dlg.open { display:flex; }
+  #dlgbox { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; max-width:420px; width:100%; }
+  #dlgtext { margin:0 0 16px; }
+  #dlgbox .row { justify-content:flex-end; }
 </style>
 </head>
 <body>
-<header>
-  <h1>MS-70CDR+ Steuerung</h1>
-  <span id="status">Nicht verbunden</span>
-  <button id="connect" class="primary">Verbinden</button>
-  <button id="reload">Patch neu laden</button>
-</header>
-<div id="patchbar">
-  <button id="prev">◀</button>
-  <div id="patchinfo"><div id="patchnum">–</div><div id="patchname"></div></div>
-  <button id="next">▶</button>
+<div id="bar">
+  <span id="dot" title="MIDI status"></span>
+  <button id="connect" class="on">Connect</button>
+  <button id="prev" aria-label="Previous patch">◀</button>
+  <button id="patchbtn" aria-label="All patches"><span id="patchnum">–</span><span id="patchname">Not connected</span><span id="edited">edited</span></button>
+  <button id="next" aria-label="Next patch">▶</button>
+  <button id="bypass">Bypass</button>
+  <button id="store" title="Store edits in this patch slot">Store</button>
+  <button id="menu" aria-label="Library and settings">☰</button>
 </div>
+<div id="status"></div>
 <div id="slots"></div>
-<div class="hint">Änderungen hier landen im Bearbeitungspuffer des Pedals. Ob sie dauerhaft gespeichert werden, hängt von der Auto-Save-Einstellung am Pedal ab.</div>
-<details><summary>MIDI-Protokoll (für Fehlersuche)</summary><div id="log"></div></details>
+
+<!-- patch overview -->
+<div id="ovPatches" class="overlay">
+  <div class="ohead"><h2>Patches</h2><button id="refreshNames" class="small">Refresh</button><button class="small close">Close</button></div>
+  <div class="obody"><div id="grid"></div></div>
+</div>
+
+<!-- library -->
+<div id="ovLib" class="overlay">
+  <div class="ohead"><h2>Library</h2><button class="small close">Close</button></div>
+  <div class="obody">
+    <section>
+      <h3>Current patch</h3>
+      <div class="row">
+        <button id="libSave">Save to library</button>
+        <button id="fileSave">Download file</button>
+        <button id="copyText">Copy as text</button>
+      </div>
+    </section>
+    <section>
+      <h3>Saved patches (on this iPad)</h3>
+      <div id="libList"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="backupAll">Back up all patches from pedal</button>
+        <button id="libExport">Copy library as text</button>
+        <button id="libDownload">Download library</button>
+      </div>
+    </section>
+    <section>
+      <h3>Import</h3>
+      <div class="row">
+        <button id="fileOpenBtn">Open file…</button>
+        <input id="fileOpen" type="file" multiple hidden>
+      </div>
+      <p class="note">Opens the Files app, including Google Drive or iCloud if installed. Accepts .zptc patch files (also from sym.bios.is) and library files.</p>
+      <textarea id="pasteBox" placeholder="…or paste a patch or library text here"></textarea>
+      <div class="row"><button id="pasteImport">Import pasted text</button></div>
+    </section>
+    <section>
+      <h3>MIDI log</h3>
+      <div id="log"></div>
+    </section>
+  </div>
+</div>
+
+<div id="dlg"><div id="dlgbox"><p id="dlgtext"></p><div class="row" id="dlgbtns"></div></div></div>
 
 <script>
 "use strict";
-// Effekt-Tabelle MS-70CDR+ (aus zoom-explorer, MIT-Lizenz, (c) Thomas Hammer)
-var FXMAP = __FXMAP__;
+{
+// Effect table for the MS-70CDR+ (from zoom-explorer, MIT License, (c) Thomas Hammer)
+const FXMAP = __FXMAP__;
+const LIBKEY = "ms70cdrp.library.v1";
 
-var midi = null, out = null, inp = null, devId = null;
-var numPatches = 50, perBank = 10, bank = 0, program = 0;
-var patch = null;           // {name, effects:[{on,id,params:[]}]}
-var sendTimers = {};
+let midi = null, out = null, inp = null, devId = null;
+let numPatches = 50, perBank = 10, patchLen = 0, bank = 0, program = 0;
+let patch = null;          // parsed current patch
+let rawPatch = null;       // 8-bit PTCF bytes of the current patch (exactly PTCF length)
+let names = [];            // patch names by slot
+let edited = false;
+let bypassed = null;       // null, or array of slots that were on before bypass
+const waiters = [];
+const timers = {};
 
-var $ = function (id) { return document.getElementById(id); };
-function hex(a) { return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(" "); }
-function log(dir, txt) {
-  var el = $("log");
-  el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 8000);
+const $ = id => document.getElementById(id);
+const hex = a => Array.prototype.map.call(a, b => ("0" + b.toString(16)).slice(-2)).join(" ");
+const curSlot = () => bank * perBank + program;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function log(dir, d) {
+  const el = $("log");
+  const txt = d.length > 32 ? hex(d.slice(0, 32)) + " … (" + d.length + " bytes)" : hex(d);
+  el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 10000);
 }
-function status(t, err) { var s = $("status"); s.textContent = t; s.className = err ? "err" : ""; }
+function status(t, err) { const s = $("status"); s.textContent = t || ""; s.className = err ? "err" : ""; }
 
+// ---------- dialog ----------
+function ask(text, buttons) {
+  return new Promise(resolve => {
+    $("dlgtext").textContent = text;
+    const box = $("dlgbtns"); box.innerHTML = "";
+    buttons.forEach((b, i) => {
+      const el = document.createElement("button");
+      el.textContent = b.label; if (b.cls) el.className = b.cls;
+      el.onclick = () => { $("dlg").classList.remove("open"); resolve(i); };
+      box.appendChild(el);
+    });
+    $("dlg").classList.add("open");
+  });
+}
+const confirmIt = (text, ok) => ask(text, [{ label: "Cancel" }, { label: ok || "OK", cls: "warn" }]).then(i => i === 1);
+const info = text => ask(text, [{ label: "OK", cls: "on" }]);
+
+// ---------- MIDI basics ----------
 function send(bytes) {
-  if (!out) return;
-  try { out.send(bytes); log(">", hex(bytes.length > 40 ? bytes.slice(0, 40) : bytes)); }
-  catch (e) { log("!", "Senden fehlgeschlagen: " + e); }
+  if (!out) return false;
+  try { out.send(bytes); log(">", bytes); return true; }
+  catch (e) { log("!", []); status("Sending failed: " + e, true); return false; }
 }
-function zoom(data) { send([0xF0, 0x52, 0x00, devId].concat(data, [0xF7])); }
+const zoom = data => send([0xF0, 0x52, 0x00, devId].concat(Array.from(data), [0xF7]));
 
-// ---------- Verbinden ----------
-$("connect").onclick = function () {
-  if (!navigator.requestMIDIAccess) { status("Dieser Browser kann kein Web MIDI", true); return; }
-  status("Frage MIDI-Zugriff an …");
-  navigator.requestMIDIAccess({ sysex: true }).then(function (m) {
-    midi = m;
-    pickPorts();
-    m.onstatechange = function () { if (!out || !inp) pickPorts(); };
-  }, function (e) { status("MIDI-Zugriff verweigert: " + e, true); });
-};
+// wait for an incoming message that matches
+function waitFor(match, ms) {
+  return new Promise(resolve => {
+    const w = { match, resolve };
+    w.t = setTimeout(() => { waiters.splice(waiters.indexOf(w), 1); resolve(null); }, ms || 1500);
+    waiters.push(w);
+  });
+}
+const isZoom = (d, a, b) => d[0] === 0xF0 && d[1] === 0x52 && d[3] === devId && d[4] === a && (b === undefined || d[5] === b);
+
+function connect() {
+  if (!navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the Web MIDI Browser app.", true); $("connect").style.display = "inline-block"; return; }
+  navigator.requestMIDIAccess({ sysex: true }).then(m => {
+    midi = m; pickPorts();
+    m.onstatechange = () => { if (!out || !inp || out.state !== "connected") pickPorts(); };
+  }, e => { status("MIDI access denied: " + e, true); $("connect").style.display = "inline-block"; });
+}
+$("connect").onclick = connect;
 
 function pickPorts() {
-  out = null; inp = null;
-  midi.outputs.forEach(function (p) { if (!out && /zoom ms/i.test(p.name)) out = p; });
-  midi.inputs.forEach(function (p) { if (!inp && /zoom ms/i.test(p.name)) inp = p; });
-  var names = [];
-  midi.outputs.forEach(function (p) { names.push(p.name); });
-  log("i", "Ausgänge: " + names.join(", "));
-  if (!out || !inp) { status("Kein Zoom-MS-Pedal gefunden", true); return; }
+  out = null; inp = null; devId = null; $("dot").className = "";
+  midi.outputs.forEach(p => { if (!out && /zoom ms/i.test(p.name) && p.state !== "disconnected") out = p; });
+  midi.inputs.forEach(p => { if (!inp && /zoom ms/i.test(p.name) && p.state !== "disconnected") inp = p; });
+  if (!out || !inp) { status("No Zoom MS pedal found. Connect it via USB.", true); $("connect").style.display = "inline-block"; return; }
+  $("connect").style.display = "none";
   inp.onmidimessage = onMessage;
-  status("Gefunden: " + out.name + " – frage Kennung ab …");
-  send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]); // Identity Request
+  status("Found " + out.name + " …");
+  send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]); // identity request
 }
 
-// ---------- Eingehende Nachrichten ----------
+async function init() {
+  zoom([0x50]);                               // parameter edit mode on
+  zoom([0x44]);                               // bank/patch info
+  const info43 = await waitFor(d => isZoom(d, 0x43), 1000);
+  if (info43 && info43.length > 13) {
+    numPatches = info43[5] + (info43[6] << 7);
+    patchLen = info43[7] + (info43[8] << 7);
+    perBank = (info43[11] + (info43[12] << 7)) || 10;
+  }
+  zoom([0x33]);                               // current bank/program
+  await sleep(150);
+  await requestPatch();
+  status("");
+}
+
 function onMessage(ev) {
-  var d = ev.data;
-  log("<", hex(d.length > 40 ? d.slice(0, 40) : d) + (d.length > 40 ? " … (" + d.length + " Bytes)" : ""));
-  var st = d[0] & 0xF0;
+  const d = ev.data;
+  log("<", d);
+  for (let i = 0; i < waiters.length; i++) {
+    if (waiters[i].match(d)) { const w = waiters.splice(i, 1)[0]; clearTimeout(w.t); w.resolve(d); return; }
+  }
+  const st = d[0] & 0xF0;
   if (d[0] === 0xF0 && d[1] === 0x7E && d[3] === 0x06 && d[4] === 0x02 && d[5] === 0x52) {
-    devId = d[6];
-    status("Verbunden (Geräte-ID " + devId.toString(16) + ")");
-    zoom([0x50]);          // Parameter-Edit-Modus an
-    zoom([0x44]);          // Bank-/Patch-Info
-    setTimeout(function () { zoom([0x33]); }, 150);   // aktuelle Bank/Program
-    setTimeout(requestPatch, 300);
-    return;
+    devId = d[6]; $("dot").className = "ok"; init(); return;
   }
   if (st === 0xB0 && d[1] === 0x20) { bank = d[2]; return; }
-  if (st === 0xC0) { program = d[1]; showPatchNum(); clearTimeout(sendTimers.pc); sendTimers.pc = setTimeout(requestPatch, 150); return; }
-  if (d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== devId) return;
-  var c = d[4];
-  if (c === 0x43 && d.length > 13) {
-    numPatches = d[5] + (d[6] << 7);
-    perBank = (d[11] + (d[12] << 7)) || 10;
-    showPatchNum();
-  } else if (c === 0x64 && d[5] === 0x12) {
-    parsePatch(seven2eight(d, 9, d.length - 2));
-  } else if (c === 0x64 && d[5] === 0x20 && d[6] === 0x00 && d[7] < 0x40) {
-    // Parameter am Pedal geändert
-    var slot = d[7], pn = d[8], val = d[9] + (d[10] << 7) + (d[11] << 14);
+  if (st === 0xC0) {           // patch changed on the pedal
+    program = d[1]; edited = false; bypassed = null; showHead();
+    clearTimeout(timers.pc); timers.pc = setTimeout(requestPatch, 150); return;
+  }
+  if (devId === null || d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== devId) return;
+  if (d[4] === 0x64 && d[5] === 0x12) { takePatch(d); return; }
+  if (d[4] === 0x64 && d[5] === 0x20 && d[6] === 0x00 && d[7] < 0x40) { // parameter changed on the pedal
+    const slot = d[7], pn = d[8], val = d[9] + (d[10] << 7) + (d[11] << 14);
     if (!patch || !patch.effects[slot]) return;
     if (pn === 0) patch.effects[slot].on = val === 1;
     else if (pn >= 2) patch.effects[slot].params[pn - 2] = val;
     else { requestPatch(); return; }
-    render();
+    setEdited(); render();
   }
 }
 
-function requestPatch() { if (devId !== null) zoom([0x64, 0x13]); }
-
-// ---------- Patch-Daten (PTCF) ----------
+// ---------- patch data ----------
 function seven2eight(s, start, end) {
-  var o = [], hi = 0;
-  for (var i = start; i <= end; i++) {
-    var bit = 7 - (i - start) % 8;
+  const o = []; let hi = 0;
+  for (let i = start; i <= end; i++) {
+    const bit = 7 - (i - start) % 8;
     if (bit === 7) hi = s[i]; else o.push(s[i] + (((hi >> bit) & 1) << 7));
   }
   return new Uint8Array(o);
 }
-function i32(a, o) { return (a[o] | (a[o + 1] << 8) | (a[o + 2] << 16) | (a[o + 3] << 24)) >>> 0; }
-function str(a, o, n) { var s = ""; for (var i = 0; i < n; i++) { if (a[o + i]) s += String.fromCharCode(a[o + i]); } return s.trim(); }
-function bits(a, start, end) { // wie getNumberFromBits() in zoom-explorer
-  var sB = Math.floor(start / 8), eB = Math.floor(end / 8), sO = start % 8, eO = end % 8;
-  var sM = 0xFF >> sO, eM = (0xFF00 >> (eO + 1)) & 0xFF, v = 0;
-  for (var i = eB; i >= sB; i--) {
-    var b = a[i]; if (i === sB) b &= sM; if (i === eB) b &= eM;
-    v += b * Math.pow(2, (eB - i) * 8);
+function eight2seven(e) {
+  const o = [];
+  let hiIdx = 0;
+  for (let i = 0; i < e.length; i++) {
+    const k = i % 7;
+    if (k === 0) { hiIdx = o.length; o.push(0); }
+    o[hiIdx] |= (e[i] & 0x80) >> (k + 1);
+    o.push(e[i] & 0x7F);
   }
+  return o;
+}
+let crcTable = null;
+function crc32(data) {
+  if (!crcTable) { crcTable = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; } }
+  let crc = -1;
+  for (let i = 0; i < data.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ data[i]) & 0xFF];
+  return (crc ^ -1) >>> 0;
+}
+function crcBytes(data) { const c = (crc32(data) ^ 0xFFFFFFFF) >>> 0; return [c & 0x7F, (c >>> 7) & 0x7F, (c >>> 14) & 0x7F, (c >>> 21) & 0x7F, (c >>> 28) & 0x0F]; }
+const i32 = (a, o) => (a[o] | (a[o + 1] << 8) | (a[o + 2] << 16) | (a[o + 3] << 24)) >>> 0;
+function setI32(a, o, v) { a[o] = v & 0xFF; a[o + 1] = (v >>> 8) & 0xFF; a[o + 2] = (v >>> 16) & 0xFF; a[o + 3] = (v >>> 24) & 0xFF; }
+function str(a, o, n) { let s = ""; for (let i = 0; i < n && o + i < a.length; i++) if (a[o + i]) s += String.fromCharCode(a[o + i]); return s.trim(); }
+function bits(a, start, end) {
+  const sB = Math.floor(start / 8), eB = Math.floor(end / 8), sO = start % 8, eO = end % 8;
+  const sM = 0xFF >> sO, eM = (0xFF00 >> (eO + 1)) & 0xFF; let v = 0;
+  for (let i = eB; i >= sB; i--) { let b = a[i]; if (i === sB) b &= sM; if (i === eB) b &= eM; v += b * Math.pow(2, (eB - i) * 8); }
   return Math.floor(v / Math.pow(2, 7 - eO));
 }
-var WIDTHS = [12, 12, 12, 12, 12, 8, 8, 8, 12, 8, 8, 8, 12, 8, 8, 8, 1, 1, 1];
+const WIDTHS = [12, 12, 12, 12, 12, 8, 8, 8, 12, 8, 8, 8, 12, 8, 8, 8, 1, 1, 1];
 
-function parsePatch(p) {
-  if (str(p, 0, 4) !== "PTCF") { log("!", "Unbekanntes Patch-Format"); return; }
-  var len = i32(p, 4), numFx = i32(p, 12);
-  var name = str(p, 26, 10);
-  var o = 36 + numFx * 4, chunks = {};
+// chunk table of a PTCF patch: {id: {off (data start), len}}
+function chunks(p) {
+  const len = i32(p, 4), numFx = i32(p, 12), res = {};
+  let o = 36 + numFx * 4;
   while (o + 8 <= len && o + 8 <= p.length) {
-    var id = str(p, o, 4), cl = i32(p, o + 4);
-    chunks[id] = p.slice(o + 8, o + 8 + cl); o += 8 + cl;
+    const id = str(p, o, 4), cl = i32(p, o + 4);
+    res[id] = { off: o + 8, len: cl }; o += 8 + cl;
   }
-  if (chunks.NAME) name = str(chunks.NAME, 0, chunks.NAME.length) || name;
-  var fx = [], e = chunks.EDTB;
-  for (var i = 0; e && i < numFx; i++) {
-    var r = Array.prototype.slice.call(e, i * 24, i * 24 + 24).reverse();
-    var bp = r.length * 8 - 1;
-    var on = bits(r, bp, bp) === 1; bp -= 1;
-    var fid = bits(r, bp - 28, bp); bp -= 29;
-    var params = [];
-    for (var w = 0; w < WIDTHS.length && bp - WIDTHS[w] >= 0; w++) { params.push(bits(r, bp - WIDTHS[w] + 1, bp)); bp -= WIDTHS[w]; }
-    fx.push({ on: on, id: fid, params: params });
+  return res;
+}
+function patchName(p) {
+  const c = chunks(p);
+  return (c.NAME && str(p, c.NAME.off, c.NAME.len)) || str(p, 26, 10) || "(no name)";
+}
+function parsePatch(p) {
+  if (str(p, 0, 4) !== "PTCF") return null;
+  const numFx = i32(p, 12), c = chunks(p), fx = [];
+  for (let i = 0; c.EDTB && i < numFx; i++) {
+    const r = Array.prototype.slice.call(p, c.EDTB.off + i * 24, c.EDTB.off + i * 24 + 24).reverse();
+    let bp = r.length * 8 - 1;
+    const on = bits(r, bp, bp) === 1; bp -= 1;
+    const id = bits(r, bp - 28, bp); bp -= 29;
+    const params = [];
+    for (let w = 0; w < WIDTHS.length && bp - WIDTHS[w] >= 0; w++) { params.push(bits(r, bp - WIDTHS[w] + 1, bp)); bp -= WIDTHS[w]; }
+    fx.push({ on, id, params });
   }
-  patch = { name: name, effects: fx };
+  return { name: patchName(p), effects: fx };
+}
+// 64 12 01 <len LSB> <len MSB> <7-bit data> <5 CRC> F7
+function takePatch(d) {
+  const len = d[7] + (d[8] << 7);
+  const e = seven2eight(d, 9, d.length - 2);
+  const ptcfLen = i32(e, 4);
+  rawPatch = e.slice(0, Math.min(ptcfLen || len, len));
+  patch = parsePatch(rawPatch);
+  if (patch) names[curSlot()] = patch.name;
   render();
 }
+async function requestPatch() {
+  if (devId === null) return;
+  zoom([0x64, 0x13]);
+  const d = await waitFor(x => isZoom(x, 0x64, 0x12), 2000);
+  if (d) takePatch(d); else status("The pedal did not send the current patch.", true);
+}
+function padded(p) {
+  const n = Math.max(patchLen, p.length);
+  const a = new Uint8Array(n); a.set(p); return a;
+}
+function uploadCurrent(p) {
+  const a = padded(p);
+  return zoom([0x64, 0x12, 0x01, a.length & 0x7F, (a.length >> 7) & 0x7F].concat(eight2seven(a), crcBytes(a)));
+}
+async function uploadToSlot(p, slot) {
+  const a = padded(p), b = Math.floor(slot / perBank), pr = slot % perBank;
+  zoom([0x45, 0x00, 0x00, b & 0x7F, (b >> 7) & 0x7F, pr & 0x7F, (pr >> 7) & 0x7F, a.length & 0x7F, (a.length >> 7) & 0x7F].concat(eight2seven(a), crcBytes(a)));
+  const ok = await waitFor(x => isZoom(x, 0x00) && x[5] === 0x00, 3000);
+  return !!ok;
+}
+async function downloadSlot(slot) {
+  const b = Math.floor(slot / perBank), pr = slot % perBank;
+  const hdr = [b & 0x7F, (b >> 7) & 0x7F, pr & 0x7F, (pr >> 7) & 0x7F];
+  zoom([0x46, 0x00, 0x00].concat(hdr));
+  const d = await waitFor(x => isZoom(x, 0x45, 0x00) && x[6] === 0x00 && hdr.every((v, i) => x[7 + i] === v), 2000);
+  if (!d) return null;
+  const len = d[11] + (d[12] << 7);
+  const e = seven2eight(d, 13, d.length - 2);
+  return e.slice(0, Math.min(i32(e, 4) || len, len));
+}
 
-// ---------- Anzeige ----------
-function fxInfo(id) { return FXMAP[("0000000" + id.toString(16)).slice(-8)]; }
+// ---------- display ----------
+const fxInfo = id => FXMAP[("0000000" + id.toString(16)).slice(-8)];
 function valText(pm, v) {
-  var vals = pm[3];
-  if (vals.length === 2 && typeof vals[0] === "number") { var n = vals[0] + v * vals[1]; return String(Math.round(n * 1000) / 1000); }
+  const vals = pm[3];
+  if (vals.length === 2 && typeof vals[0] === "number") return String(Math.round((vals[0] + v * vals[1]) * 1000) / 1000);
   return vals[v] !== undefined ? vals[v] : String(v);
 }
-function showPatchNum() {
-  var n = bank * perBank + program;
-  $("patchnum").textContent = "Patch " + (n + 1) + " von " + numPatches;
+function setEdited() { edited = true; showHead(); }
+function showHead() {
+  $("patchnum").textContent = devId === null ? "–" : String(curSlot() + 1).padStart(2, "0");
+  $("patchname").textContent = devId === null ? "Not connected" : (patch ? patch.name : "…");
+  $("edited").style.display = edited ? "inline" : "none";
+  $("bypass").className = bypassed ? "warn" : "";
 }
 
 function render() {
-  showPatchNum();
-  $("patchname").textContent = patch ? patch.name : "";
-  var box = $("slots"); box.innerHTML = "";
+  showHead();
+  const box = $("slots"); box.innerHTML = "";
   if (!patch) return;
-  patch.effects.forEach(function (fx, slot) {
-    var info = fxInfo(fx.id);
-    var card = document.createElement("div");
+  const n = patch.effects.length;
+  patch.effects.forEach((fx, slot) => {
+    const inf = fxInfo(fx.id);
+    const card = document.createElement("div");
     card.className = "slot" + (fx.on ? "" : " off");
-    var head = document.createElement("div"); head.className = "slothead";
-    head.innerHTML = '<span class="slotnr">' + (slot + 1) + '</span><span class="fxname"></span>';
-    head.querySelector(".fxname").textContent = fx.id === 0 ? "(leer)" : (info ? info[0] : "Effekt " + fx.id.toString(16));
+    const head = document.createElement("div"); head.className = "slothead";
+    const nr = document.createElement("span"); nr.className = "slotnr"; nr.textContent = slot + 1;
+    const left = document.createElement("button"); left.className = "mv small"; left.textContent = "◀"; left.disabled = slot === 0; left.setAttribute("aria-label", "Move effect left");
+    const right = document.createElement("button"); right.className = "mv small"; right.textContent = "▶"; right.disabled = slot === n - 1; right.setAttribute("aria-label", "Move effect right");
+    left.onclick = () => moveEffect(slot, slot - 1);
+    right.onclick = () => moveEffect(slot, slot + 1);
+    const nm = document.createElement("span"); nm.className = "fxname";
+    nm.textContent = fx.id === 0 ? "(empty)" : (inf ? inf[0] : "Effect " + fx.id.toString(16));
+    head.append(nr, left, right, nm);
     if (fx.id !== 0) {
-      var t = document.createElement("button");
-      t.className = "toggle" + (fx.on ? " on" : ""); t.textContent = fx.on ? "AN" : "AUS";
-      t.onclick = function () { fx.on = !fx.on; setParam(slot, 0, fx.on ? 1 : 0, true); render(); };
+      const t = document.createElement("button");
+      t.className = "toggle small" + (fx.on ? " on" : ""); t.textContent = fx.on ? "ON" : "OFF";
+      t.onclick = () => { fx.on = !fx.on; setParam(slot, 0, fx.on ? 1 : 0, true); if (bypassed && fx.on) bypassed = null; setEdited(); render(); };
       head.appendChild(t);
     }
     card.appendChild(head);
-    if (info) info[1].forEach(function (pm, pi) {
+    if (inf) inf[1].forEach((pm, pi) => {
       if (pi >= fx.params.length) return;
-      var row = document.createElement("div"); row.className = "param";
-      var nm = document.createElement("span"); nm.className = "pname"; nm.textContent = pm[0];
-      var sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
-      var vl = document.createElement("span"); vl.className = "pval"; vl.textContent = valText(pm, fx.params[pi]);
-      sl.oninput = function () { var v = +sl.value; fx.params[pi] = v; vl.textContent = valText(pm, v); setParam(slot, pi + 2, v); };
-      row.appendChild(nm); row.appendChild(sl); row.appendChild(vl); card.appendChild(row);
+      const row = document.createElement("div"); row.className = "param";
+      const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
+      const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
+      const vl = document.createElement("span"); vl.className = "pval"; vl.textContent = valText(pm, fx.params[pi]);
+      sl.oninput = () => { const v = +sl.value; fx.params[pi] = v; vl.textContent = valText(pm, v); setParam(slot, pi + 2, v); if (!edited) setEdited(); };
+      row.append(pn, sl, vl); card.appendChild(row);
     });
     box.appendChild(card);
   });
 }
 
-// ---------- Senden ----------
+// ---------- sending edits ----------
 function setParam(slot, pn, v, now) {
-  var key = slot + ":" + pn;
-  var go = function () { zoom([0x64, 0x20, 0x00, slot, pn, v & 0x7F, (v >> 7) & 0x7F, (v >> 14) & 0x7F, 0, 0]); };
+  const key = slot + ":" + pn;
+  const go = () => zoom([0x64, 0x20, 0x00, slot, pn, v & 0x7F, (v >> 7) & 0x7F, (v >> 14) & 0x7F, 0, 0]);
   if (now) { go(); return; }
-  if (sendTimers[key]) { sendTimers[key + "p"] = go; return; }   // max. ca. 30 Nachrichten/s je Regler
+  if (timers[key]) { timers[key + "p"] = go; return; }   // at most ~30 messages per second per slider
   go();
-  sendTimers[key] = setTimeout(function () { sendTimers[key] = null; var f = sendTimers[key + "p"]; sendTimers[key + "p"] = null; if (f) f(); }, 33);
+  timers[key] = setTimeout(() => { timers[key] = null; const f = timers[key + "p"]; timers[key + "p"] = null; if (f) f(); }, 33);
 }
 
-function selectPatch(n) {
+async function selectPatch(n) {
   if (devId === null) return;
+  if (edited && !(await confirmIt("This patch has unsaved edits. Switch anyway? The edits will be lost.", "Switch"))) return;
   n = (n + numPatches) % numPatches;
   bank = Math.floor(n / perBank); program = n % perBank;
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]);
-  showPatchNum();
-  setTimeout(requestPatch, 250);
+  edited = false; bypassed = null; patch = null; render();
+  await sleep(250);
+  await requestPatch();
 }
-$("prev").onclick = function () { selectPatch(bank * perBank + program - 1); };
-$("next").onclick = function () { selectPatch(bank * perBank + program + 1); };
-$("reload").onclick = function () { zoom([0x33]); setTimeout(requestPatch, 150); };
-window.addEventListener("pagehide", function () { if (devId !== null) zoom([0x51]); });
+$("prev").onclick = () => selectPatch(curSlot() - 1);
+$("next").onclick = () => selectPatch(curSlot() + 1);
+
+// bypass: turn all active effects off, then back on (only those that were on)
+$("bypass").onclick = () => {
+  if (!patch) return;
+  if (!bypassed) {
+    bypassed = [];
+    patch.effects.forEach((fx, s) => { if (fx.id !== 0 && fx.on) { bypassed.push(s); fx.on = false; setParam(s, 0, 0, true); } });
+    if (!bypassed.length) bypassed = null;
+  } else {
+    bypassed.forEach(s => { const fx = patch.effects[s]; if (fx) { fx.on = true; setParam(s, 0, 1, true); } });
+    bypassed = null;
+  }
+  render();
+};
+
+// store the edit buffer into the current memory slot
+$("store").onclick = async () => {
+  if (!rawPatch || devId === null) return;
+  if (bypassed) { await info("Turn bypass off first, otherwise the patch would be stored with all effects off."); return; }
+  if (!(await confirmIt("Store the current state into patch slot " + (curSlot() + 1) + "? This overwrites the stored patch.", "Store"))) return;
+  await requestPatch();                          // get the latest edit buffer from the pedal
+  const ok = await uploadToSlot(rawPatch, curSlot());
+  if (ok) { edited = false; showHead(); status("Stored in slot " + (curSlot() + 1) + "."); }
+  else status("The pedal did not confirm storing.", true);
+};
+
+// reorder: swap two effects in the raw patch and upload it to the edit buffer
+function swapBitsIn(v, a, b) {
+  const x = (v >> a) & 1, y = (v >> b) & 1;
+  v &= ~((1 << a) | (1 << b));
+  return v | (x << b) | (y << a);
+}
+async function moveEffect(a, b) {
+  if (!rawPatch || bypassed) { if (bypassed) await info("Turn bypass off before moving effects."); return; }
+  const p = rawPatch.slice(), numFx = i32(p, 12), c = chunks(p);
+  if (b < 0 || b >= numFx || !c.EDTB) return;
+  // effect ID list in the header
+  const ia = i32(p, 36 + a * 4), ib = i32(p, 36 + b * 4);
+  setI32(p, 36 + a * 4, ib); setI32(p, 36 + b * 4, ia);
+  // 24-byte EDTB entries
+  const oa = c.EDTB.off + a * 24, ob = c.EDTB.off + b * 24;
+  const ea = p.slice(oa, oa + 24), eb = p.slice(ob, ob + 24);
+  p.set(eb, oa); p.set(ea, ob);
+  // per-slot bit fields in PRM2 (same as zoom-explorer's swapEffectsInSlots)
+  if (c.PRM2) {
+    const q = c.PRM2.off, L = c.PRM2.len;
+    if (L > 3) {
+      let inv = ((p[q + 2] & 0xC0) >> 6) + ((p[q + 3] & 0x0F) << 2);
+      inv = swapBitsIn(inv, a, b);
+      p[q + 2] = (p[q + 2] & 0x3F) | ((inv & 0x03) << 6); p[q + 3] = (p[q + 3] & 0xF0) | ((inv >> 2) & 0x0F);
+    }
+    if (L > 20) {
+      let pre = (p[q + 20] & 0x7E) >> 1; pre = swapBitsIn(pre, a, b);
+      p[q + 20] = (p[q + 20] & 0x81) | ((pre & 0x3F) << 1);
+    }
+    if (L > 22) {
+      let bpm = ((p[q + 21] & 0xF0) >> 4) + ((p[q + 22] & 0x03) << 4); bpm = swapBitsIn(bpm, a, b);
+      p[q + 21] = (p[q + 21] & 0x0F) | ((bpm & 0x0F) << 4); p[q + 22] = (p[q + 22] & 0xFC) | ((bpm >> 4) & 0x03);
+    }
+    if (L > 23) {
+      let ls = ((p[q + 22] & 0x80) >> 7) + ((p[q + 23] & 0x1F) << 1); ls = swapBitsIn(ls, a, b);
+      p[q + 22] = (p[q + 22] & 0x7F) | ((ls & 0x01) << 7); p[q + 23] = (p[q + 23] & 0xE0) | ((ls >> 1) & 0x1F);
+    }
+  }
+  if (!uploadCurrent(p)) return;
+  rawPatch = p; patch = parsePatch(p); setEdited(); render();
+  await sleep(400);
+  await requestPatch();                          // read back what the pedal really has
+}
+
+// ---------- patch overview ----------
+function open(id) { $(id).classList.add("open"); }
+document.querySelectorAll(".overlay .close").forEach(b => b.onclick = () => b.closest(".overlay").classList.remove("open"));
+function drawGrid() {
+  const g = $("grid"); g.innerHTML = "";
+  for (let i = 0; i < numPatches; i++) {
+    const b = document.createElement("button");
+    b.className = "pcell" + (i === curSlot() ? " cur" : "");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = String(i + 1).padStart(2, "0");
+    const t = document.createElement("span"); t.className = "t"; t.textContent = names[i] || "…";
+    b.append(n, t);
+    b.onclick = async () => { $("ovPatches").classList.remove("open"); if (i !== curSlot()) await selectPatch(i); };
+    g.appendChild(b);
+  }
+}
+let loadingNames = false;
+async function loadNames(force) {
+  if (devId === null || loadingNames) return;
+  loadingNames = true;
+  for (let i = 0; i < numPatches; i++) {
+    if (names[i] && !force) continue;
+    const p = await downloadSlot(i);
+    if (p) names[i] = patchName(p);
+    drawGrid();
+  }
+  loadingNames = false;
+}
+$("patchbtn").onclick = () => { drawGrid(); open("ovPatches"); loadNames(false); };
+$("refreshNames").onclick = () => loadNames(true);
+
+// ---------- library ----------
+function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+function unb64(s) { const t = atob(s.trim()); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
+function loadLib() { try { return JSON.parse(localStorage.getItem(LIBKEY) || "[]"); } catch (e) { return []; } }
+function saveLib(l) { try { localStorage.setItem(LIBKEY, JSON.stringify(l)); return true; } catch (e) { status("Could not save the library on this device.", true); return false; } }
+function addToLib(p, note) {
+  const l = loadLib();
+  l.unshift({ name: patchName(p), data: b64(p), saved: new Date().toLocaleString("en-GB"), note: note || "" });
+  saveLib(l); drawLib();
+}
+function drawLib() {
+  const box = $("libList"); box.innerHTML = "";
+  const l = loadLib();
+  if (!l.length) { box.innerHTML = '<p class="note">No saved patches yet.</p>'; return; }
+  l.forEach((it, idx) => {
+    const row = document.createElement("div"); row.className = "libitem";
+    const t = document.createElement("span"); t.className = "t"; t.textContent = it.name;
+    const d = document.createElement("span"); d.className = "d"; d.textContent = it.saved + (it.note ? " · " + it.note : ""); t.appendChild(d);
+    const tryBtn = document.createElement("button"); tryBtn.className = "small"; tryBtn.textContent = "Load";
+    tryBtn.title = "Load into the pedal's edit buffer (not stored)";
+    tryBtn.onclick = async () => { const p = unb64(it.data); if (uploadCurrent(p)) { rawPatch = p; patch = parsePatch(p); bypassed = null; setEdited(); render(); $("ovLib").classList.remove("open"); status("Loaded \"" + it.name + "\". Tap Store to keep it in slot " + (curSlot() + 1) + "."); } };
+    const sel = document.createElement("select");
+    for (let i = 0; i < numPatches; i++) { const o = document.createElement("option"); o.value = i; o.textContent = (i + 1) + (names[i] ? " " + names[i] : ""); sel.appendChild(o); }
+    sel.value = curSlot();
+    const wr = document.createElement("button"); wr.className = "small"; wr.textContent = "Write to slot";
+    wr.onclick = async () => {
+      const s = +sel.value;
+      if (!(await confirmIt("Write \"" + it.name + "\" to slot " + (s + 1) + (names[s] ? " (\"" + names[s] + "\")" : "") + "? The patch there will be overwritten.", "Write"))) return;
+      const ok = await uploadToSlot(unb64(it.data), s);
+      if (ok) { names[s] = it.name; status("Written to slot " + (s + 1) + "."); if (s === curSlot()) { edited = false; await sleep(200); send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]); await sleep(250); await requestPatch(); } drawLib(); }
+      else status("The pedal did not confirm writing.", true);
+    };
+    const dl = document.createElement("button"); dl.className = "small"; dl.textContent = "File";
+    dl.onclick = () => downloadBytes(unb64(it.data), it.name + ".70cdrp.zptc");
+    const del = document.createElement("button"); del.className = "small danger"; del.textContent = "Delete";
+    del.onclick = async () => { if (await confirmIt("Delete \"" + it.name + "\" from the library?", "Delete")) { const l2 = loadLib(); l2.splice(idx, 1); saveLib(l2); drawLib(); } };
+    row.append(t, tryBtn, sel, wr, dl, del);
+    box.appendChild(row);
+  });
+}
+$("menu").onclick = () => { drawLib(); open("ovLib"); };
+$("libSave").onclick = async () => {
+  if (!rawPatch) return;
+  await requestPatch();
+  addToLib(rawPatch, "slot " + (curSlot() + 1));
+  status("Saved \"" + patchName(rawPatch) + "\" to the library.");
+};
+$("backupAll").onclick = async () => {
+  if (devId === null) return;
+  if (!(await confirmIt("Read all " + numPatches + " patches from the pedal and save them to the library?", "Back up"))) return;
+  let n = 0;
+  for (let i = 0; i < numPatches; i++) {
+    status("Reading patch " + (i + 1) + " of " + numPatches + " …");
+    const p = await downloadSlot(i);
+    if (p) { names[i] = patchName(p); addToLib(p, "backup slot " + (i + 1)); n++; }
+  }
+  status("Backup done: " + n + " of " + numPatches + " patches saved.");
+};
+
+// files and text
+function downloadBytes(bytes, filename) {
+  try {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    const a = document.createElement("a"); a.href = url; a.download = filename.replace(/[\/\\:*?"<>|]/g, "_");
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { status("Download is not supported here. Use \"Copy as text\" instead.", true); }
+}
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); status(what + " copied. Paste it into Notes, a Drive document or a message to keep it."); }
+  catch (e) { $("pasteBox").value = text; $("pasteBox").select(); status("Copying was blocked. The text is in the box below: select it and copy it by hand.", true); }
+}
+$("fileSave").onclick = async () => { if (!rawPatch) return; await requestPatch(); downloadBytes(rawPatch, patchName(rawPatch) + ".70cdrp.zptc"); };
+$("copyText").onclick = async () => { if (!rawPatch) return; await requestPatch(); copy("MS70CDRP-PATCH:" + b64(rawPatch), "Patch"); };
+const libText = () => JSON.stringify({ format: "ms70cdrp-library", version: 1, patches: loadLib() });
+$("libExport").onclick = () => copy(libText(), "Library");
+$("libDownload").onclick = () => downloadBytes(new TextEncoder().encode(libText()), "ms70cdrp-library.json");
+
+function importBytes(u8, fname) {
+  // library file (JSON)?
+  if (u8[0] === 0x7B) { importText(new TextDecoder().decode(u8)); return; }
+  if (str(u8, 0, 4) === "PTCF") { addToLib(u8.slice(0, i32(u8, 4) || u8.length), fname ? "file " + fname : "imported"); return; }
+  status("Not a patch file: " + (fname || ""), true);
+}
+function importText(t) {
+  t = t.trim();
+  try {
+    if (t.startsWith("MS70CDRP-PATCH:")) { importBytes(unb64(t.slice(15)), "text"); status("Patch imported."); return; }
+    const j = JSON.parse(t);
+    if (j && j.format === "ms70cdrp-library" && Array.isArray(j.patches)) {
+      const l = loadLib(); let n = 0;
+      j.patches.forEach(p => { if (p && typeof p.data === "string" && typeof p.name === "string") { l.push({ name: p.name, data: p.data, saved: String(p.saved || ""), note: String(p.note || "") }); n++; } });
+      saveLib(l); drawLib(); status(n + " patches imported."); return;
+    }
+  } catch (e) { /* fall through */ }
+  status("This text is not a patch or library.", true);
+}
+$("fileOpenBtn").onclick = () => $("fileOpen").click();
+$("fileOpen").onchange = e => {
+  Array.from(e.target.files).forEach(f => { const r = new FileReader(); r.onload = () => { importBytes(new Uint8Array(r.result), f.name); drawLib(); }; r.readAsArrayBuffer(f); });
+  e.target.value = "";
+};
+$("pasteImport").onclick = () => importText($("pasteBox").value);
+
+window.addEventListener("pagehide", () => { if (devId !== null) zoom([0x51]); });
+showHead();
+connect();
+}
 </script>
 </body>
 </html>

@@ -1,6 +1,14 @@
 # MS-70CDR+ Control
 
-A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series): switch patches, turn effects on and off, and adjust every parameter with sliders.
+A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series).
+
+## Features
+- Switch patches with the arrows or from an overview grid of all 50 patches (tap the patch name).
+- Turn effects on and off, and adjust every parameter with sliders.
+- **Bypass** turns off all active effects of the chain and restores exactly those effects afterwards.
+- Reorder effects in the chain with the ◀ ▶ buttons on each effect.
+- **Store** writes the current edits into the selected patch slot.
+- Library (☰): save patches on the device, back up all patches from the pedal, write saved patches to any slot, export as `.zptc` file or as text, import files (Files app, including Google Drive/iCloud) or pasted text. `.zptc` files are compatible with sym.bios.is.
 
 **Page:** https://tt1972.github.io/MS-CDR70plus_Control/
 
