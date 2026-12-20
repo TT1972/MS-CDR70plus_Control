@@ -666,7 +666,7 @@ async function effectMenu(slot) {
   const fx = patch.effects[slot], n = patch.effects.length, empty = fx.id === 0;
   const opts = [{ label: "Change effect", cls: "on" }];
   if (!empty && n < MAXFX) opts.push({ label: "Add effect after" });
-  if (!empty) opts.push({ label: "Remove", cls: "danger" });
+  if (!empty && n > 1) opts.push({ label: "Remove", cls: "danger" });
   opts.push({ label: "Cancel" });
   const i = await ask("Effect " + (slot + 1) + (empty ? "" : ": " + (fxInfo(fx.id) ? fxInfo(fx.id)[0] : "")), opts);
   const what = opts[i].label;
@@ -703,11 +703,18 @@ $("rename").onclick = async () => {
 };
 $("newPatch").onclick = async () => {
   if (!rawPatch) return;
-  if (!(await confirmIt("Clear all effects of the current patch and start a new chain? Nothing is stored until you tap Store.", "Start new"))) return;
-  if (await editChain(zp => { while (zp.effectSettings.length > 1) zp.deleteEffectInSlot(zp.effectSettings.length - 1); zp.deleteEffectInSlot(0); zp.name = "New chain"; })) {
-    $("ovLib").classList.remove("open");
-    status("Empty chain. Add effects with \"+ Add effect\", then tap Store.");
-  }
+  if (!(await confirmIt("Start a new chain in the current patch? All its effects are replaced by one effect you choose next. Nothing is stored until you tap Store.", "Start new"))) return;
+  $("ovLib").classList.remove("open");
+  // the pedal does not accept a patch without any effect, so a new chain starts with one
+  pickEffect("First effect of the new chain", null, async id => {
+    const ok = await editChain(zp => {
+      while (zp.effectSettings.length > 1) zp.deleteEffectInSlot(zp.effectSettings.length - 1);
+      zp.deleteEffectInSlot(0);
+      zp.addEffectInSlot(0, newSettings(id));
+      zp.name = "New chain";
+    });
+    if (ok) status("New chain. Add more effects with \"+ Add effect\", then tap Store.");
+  });
 };
 
 // ---------- patch overview ----------
