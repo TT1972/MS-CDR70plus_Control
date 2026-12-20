@@ -9,7 +9,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series).
 - Reorder effects by dragging an effect at its ⠿ grip, or with the ◀ ▶ buttons.
 - Build chains: change, add (up to 6) or remove effects via the ⋯ menu or "+ Add effect", rename the patch, or start a new chain (☰).
 - The effect shown on the pedal's display is highlighted; tapping an effect shows it on the pedal.
-- **Store** writes the current edits into the selected patch slot.
+- **Store** writes the current chain into any patch slot; the slot grid shows what is stored there now.
 - Library (☰): save patches on the device, back up all patches from the pedal, write saved patches to any slot, export as `.zptc` file or as text, import files (Files app, including Google Drive/iCloud) or pasted text. `.zptc` files are compatible with sym.bios.is.
 
 **Page:** https://tt1972.github.io/MS-CDR70plus_Control/

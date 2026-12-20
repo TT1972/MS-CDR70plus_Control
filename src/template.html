@@ -62,7 +62,7 @@
   .ohead { display:flex; align-items:center; gap:8px; padding:6px 10px; border-bottom:1px solid var(--line); }
   .ohead h2 { flex:1; margin:0 4px; font-size:17px; }
   .obody { flex:1; overflow:auto; padding:12px; }
-  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:8px; }
+  #grid, .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:8px; }
   .pcell { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; min-height:60px; padding:6px 10px; }
   .pcell .n { color:var(--dim); font-size:12px; }
   .pcell .t { font-size:15px; font-weight:600; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -110,6 +110,16 @@
 <div id="ovPatches" class="overlay">
   <div class="ohead"><h2>Patches</h2><button id="refreshNames" class="small">Refresh</button><button class="small close">Close</button></div>
   <div class="obody"><div id="grid"></div></div>
+</div>
+
+<!-- store -->
+<div id="ovStore" class="overlay">
+  <div class="ohead"><h2>Store</h2><button id="storeBtn" class="warn small">Store</button><button class="small close">Cancel</button></div>
+  <div class="obody">
+    <p id="storeWhat" class="note" style="white-space:pre-wrap;margin:0 0 8px"></p>
+    <p id="storeInfo" style="white-space:pre-wrap;margin:0 0 12px;font-weight:600"></p>
+    <div id="storeGrid" class="grid"></div>
+  </div>
 </div>
 
 <!-- effect picker -->
@@ -563,14 +573,54 @@ $("bypass").onclick = () => {
 };
 
 // store the edit buffer into the current memory slot
+// store: choose a slot, see what is stored there now
+let storeSel = 0;
+const slotRaw = {};          // raw patch per slot, read for the preview
+function chainText(p) {
+  const pp = p && parsePatch(p);
+  if (!pp) return "";
+  return pp.effects.filter(f => f.id).map(f => (fxInfo(f.id) ? fxInfo(f.id)[0] : f.id.toString(16)) + (f.on ? "" : " (off)")).join(" → ");
+}
+function drawStoreGrid() {
+  const g = $("storeGrid"); if (!g) return; g.innerHTML = "";
+  for (let i = 0; i < numPatches; i++) {
+    const b = document.createElement("button");
+    b.className = "pcell" + (i === storeSel ? " cur" : "");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = String(i + 1).padStart(2, "0") + (i === curSlot() ? " · current" : "");
+    const tt = document.createElement("span"); tt.className = "t"; tt.textContent = names[i] || "…";
+    b.append(n, tt);
+    b.onclick = () => selectStoreSlot(i);
+    g.appendChild(b);
+  }
+}
+async function selectStoreSlot(i) {
+  storeSel = i; drawStoreGrid();
+  $("storeBtn").textContent = "Store in slot " + (i + 1);
+  $("storeInfo").textContent = "Slot " + (i + 1) + ": " + (names[i] || "…") + " — reading …";
+  if (!slotRaw[i]) { const p = await downloadSlot(i); if (p) { slotRaw[i] = p; names[i] = patchName(p); } }
+  if (storeSel !== i) return;
+  $("storeInfo").textContent = "Now in slot " + (i + 1) + ": " + (names[i] || "?") + (slotRaw[i] ? "\n" + chainText(slotRaw[i]) : "");
+  drawStoreGrid();
+}
 $("store").onclick = async () => {
   if (!rawPatch || devId === null) return;
   if (bypassed) { await info("Turn bypass off first, otherwise the patch would be stored with all effects off."); return; }
-  if (!(await confirmIt("Store the current state into patch slot " + (curSlot() + 1) + "? This overwrites the stored patch.", "Store"))) return;
+  $("storeWhat").textContent = "To store: " + patchName(rawPatch) + "\n" + chainText(rawPatch);
+  open("ovStore");
+  selectStoreSlot(curSlot());
+  loadNames(false);
+};
+$("storeBtn").onclick = async () => {
+  const s = storeSel;
+  if (!(await confirmIt("Store \"" + patchName(rawPatch) + "\" in slot " + (s + 1) + "? This replaces \"" + (names[s] || "?") + "\".", "Store"))) return;
   await requestPatch();                          // get the latest edit buffer from the pedal
-  const ok = await uploadToSlot(rawPatch, curSlot());
-  if (ok) { edited = false; showHead(); status("Stored in slot " + (curSlot() + 1) + "."); }
-  else status("The pedal did not confirm storing.", true);
+  const ok = await uploadToSlot(rawPatch, s);
+  if (!ok) { status("The pedal did not confirm storing.", true); return; }
+  names[s] = patchName(rawPatch); slotRaw[s] = rawPatch.slice();
+  $("ovStore").classList.remove("open");
+  edited = false;
+  if (s !== curSlot()) { await selectPatch(s); }   // show the stored patch on the pedal
+  showHead(); status("Stored in slot " + (s + 1) + ".");
 };
 
 // reorder: swap two effects in the raw patch and upload it to the edit buffer
@@ -748,8 +798,8 @@ async function loadNames(force) {
     if (names[i] && !force) continue;
     if (!active) break;
     const p = await downloadSlot(i);
-    if (p) names[i] = patchName(p);
-    drawGrid();
+    if (p) { names[i] = patchName(p); slotRaw[i] = p; }
+    drawGrid(); drawStoreGrid();
   }
   loadingNames = false;
 }
