@@ -157,6 +157,9 @@
       <div class="row"><button id="pasteImport">Import pasted text</button></div>
     </section>
     <section>
+      <h3>Session trace (survives crashes)</h3>
+      <div id="trace" class="note" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:11px"></div>
+      <div class="row" style="margin:6px 0 16px"><button class="small" id="traceCopy">Copy trace</button><button class="small" id="traceClear">Clear</button></div>
       <h3>MIDI log</h3>
       <div id="log"></div>
     </section>
@@ -212,8 +215,17 @@ const confirmIt = (text, ok) => ask(text, [{ label: "Cancel" }, { label: ok || "
 const info = text => ask(text, [{ label: "OK", cls: "on" }]);
 
 // ---------- MIDI basics ----------
+let active = true;            // false while the app is in the background
+const TRACEKEY = "ms70cdrp.trace";
+function trace(msg) {
+  try {
+    const l = JSON.parse(localStorage.getItem(TRACEKEY) || "[]");
+    l.push(new Date().toLocaleTimeString("en-GB") + " " + msg);
+    localStorage.setItem(TRACEKEY, JSON.stringify(l.slice(-40)));
+  } catch (e) { /* ignore */ }
+}
 function send(bytes) {
-  if (!out) return false;
+  if (!out || !active) return false;
   try { out.send(bytes); log(">", bytes); return true; }
   catch (e) { log("!", []); status("Sending failed: " + e, true); return false; }
 }
@@ -230,6 +242,7 @@ function waitFor(match, ms) {
 const isZoom = (d, a, b) => d[0] === 0xF0 && d[1] === 0x52 && d[3] === devId && d[4] === a && (b === undefined || d[5] === b);
 
 function connect() {
+  trace("connect");
   if (!navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the Web MIDI Browser app.", true); $("connect").style.display = "inline-block"; return; }
   navigator.requestMIDIAccess({ sysex: true }).then(m => {
     midi = m; pickPorts();
@@ -272,7 +285,7 @@ function onMessage(ev) {
   }
   const st = d[0] & 0xF0;
   if (d[0] === 0xF0 && d[1] === 0x7E && d[3] === 0x06 && d[4] === 0x02 && d[5] === 0x52) {
-    devId = d[6]; $("dot").className = "ok"; init(); return;
+    devId = d[6]; $("dot").className = "ok"; trace("pedal ok"); init(); return;
   }
   if (st === 0xB0 && d[1] === 0x20) { bank = d[2]; return; }
   if (st === 0xC0) {           // patch changed on the pedal
@@ -718,6 +731,7 @@ async function loadNames(force) {
   loadingNames = true;
   for (let i = 0; i < numPatches; i++) {
     if (names[i] && !force) continue;
+    if (!active) break;
     const p = await downloadSlot(i);
     if (p) names[i] = patchName(p);
     drawGrid();
@@ -813,6 +827,7 @@ async function restoreSet(items) {
   $("ovLib").classList.remove("open");
   let ok = 0, failed = [];
   for (const [it, s] of jobs) {
+    if (!active) { failed.push("interrupted"); break; }
     status("Writing patch " + (s + 1) + " (" + (ok + failed.length + 1) + " of " + jobs.length + ") …");
     if (await uploadToSlot(unb64(it.data), s)) { ok++; names[s] = it.name; } else failed.push(s + 1);
     await sleep(60);
@@ -820,7 +835,10 @@ async function restoreSet(items) {
   status("Restore done: " + ok + " of " + jobs.length + " written." + (failed.length ? " Not confirmed: slots " + failed.join(", ") + "." : ""), failed.length > 0);
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]); edited = false; await sleep(250); await requestPatch();
 }
-$("menu").onclick = () => { openItem = null; drawLib(); open("ovLib"); };
+const showTrace = () => { let l = []; try { l = JSON.parse(localStorage.getItem(TRACEKEY) || "[]"); } catch (e) {} $("trace").textContent = l.join("\n") || "(empty)"; return l.join("\n"); };
+$("menu").onclick = () => { openItem = null; drawLib(); showTrace(); open("ovLib"); };
+$("traceCopy").onclick = () => copy(showTrace(), "Trace");
+$("traceClear").onclick = () => { try { localStorage.removeItem(TRACEKEY); } catch (e) {} showTrace(); };
 $("libSave").onclick = async () => {
   if (!rawPatch) return;
   await requestPatch();
@@ -832,6 +850,7 @@ $("backupAll").onclick = async () => {
   const set = new Date().toISOString();
   let n = 0;
   for (let i = 0; i < numPatches; i++) {
+    if (!active) { status("Backup interrupted (app was switched).", true); return; }
     status("Reading patch " + (i + 1) + " of " + numPatches + " …");
     const p = await downloadSlot(i);
     if (p) { names[i] = patchName(p); addToLib(p, "slot " + (i + 1), set); n++; }
@@ -895,8 +914,26 @@ $("fileOpen").onchange = e => {
 };
 $("pasteImport").onclick = () => importText($("pasteBox").value);
 
-window.addEventListener("pagehide", () => { if (devId !== null) zoom([0x51]); });
+// pause all MIDI while the app is in the background, reconnect when it comes back
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    active = false;
+    trace("hidden");
+    if (inp) inp.onmidimessage = null;
+    waiters.splice(0).forEach(w => { clearTimeout(w.t); w.resolve(null); });
+    Object.keys(timers).forEach(k => { if (timers[k] && typeof timers[k] === "number") clearTimeout(timers[k]); timers[k] = null; });
+  } else {
+    trace("visible");
+    setTimeout(() => {
+      active = true; trace("reconnecting");
+      if (midi) pickPorts(); else connect();
+    }, 600);
+  }
+});
+window.addEventListener("pagehide", () => trace("pagehide"));
+window.addEventListener("error", e => trace("error: " + e.message));
 $("shareNote").textContent = navigator.share ? "" : "Note: this browser has no share sheet, so saving files may not work. Copy as text instead.";
+trace("page loaded");
 showHead();
 connect();
 }
