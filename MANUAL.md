@@ -1,6 +1,6 @@
 # MS-70CDR+ Control – User Manual
 
-MS-70CDR+ Control is a web page that controls a Zoom MS-70CDR+ effects pedal over USB MIDI. It runs in any browser with Web MIDI and SysEx support. On an iPad this is the app **Web MIDI Browser**.
+MS-70CDR+ Control is a web page that controls a Zoom MS-70CDR+ effects pedal over USB MIDI. It runs in any browser with Web MIDI and SysEx support. On an iPad use the app **MIDIWeb Browser**.
 
 Page: https://tt1972.github.io/MS-CDR70plus_Control/
 
@@ -11,12 +11,12 @@ Page: https://tt1972.github.io/MS-CDR70plus_Control/
 ## 1. Setup
 
 1. Connect the MS-70CDR+ to the iPad (or computer) via USB, directly or through a hub or docking station.
-2. iPad: install **[Web MIDI Browser](https://apps.apple.com/app/web-midi-browser/id953846217)** from the App Store, open its settings and enable **SysEx**.
-3. Open the page address in Web MIDI Browser. The page connects to the pedal by itself. The dot at the top left turns turquoise when the pedal is connected. If it stays red, check the cable and tap **Connect**.
+2. iPad: install **[MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617)** from the App Store.
+3. Open the page address in MIDIWeb Browser. The page connects to the pedal by itself. The dot at the top left turns turquoise when the pedal is connected. If it stays red, check the cable and tap **Connect**.
 4. **Recommended:** switch **Auto Save off** in the pedal's settings. With Auto Save on, the pedal stores every change into the current patch slot after a few seconds, even without tapping Store. With Auto Save off, nothing is stored until you tap **Store**.
-5. Optional: add the page as a favourite in Web MIDI Browser.
+5. Optional: add the page as a favourite in MIDIWeb Browser.
 
-**Tip:** Web MIDI Browser is an old app and is closed by iPadOS when it goes to the background. To use another app at the same time, open it in **Split View** or **Slide Over** instead of switching apps.
+**Note:** The older app "Web MIDI Browser" is not recommended. It is no longer maintained and crashes when it goes to the background.
 
 ---
 
@@ -116,7 +116,7 @@ Tap a name to show its actions:
 - **Open file…** imports `.zptc` patch files (also from sym.bios.is) and library `.json` files from the Files app, including Google Drive or iCloud.
 - Pasted text (patch or library) can be imported with **Import pasted text**.
 
-The library is stored in the app's website data. It is lost if Web MIDI Browser is deleted or its data is cleared, so keep a library file in Files or Google Drive.
+The library is stored in the app's website data. It is lost if the browser app is deleted or its data is cleared, so keep a library file in Files or Google Drive.
 
 ---
 
@@ -125,7 +125,7 @@ The library is stored in the app's website data. It is lost if Web MIDI Browser 
 | Problem | What to do |
 |---|---|
 | Red dot, "No Zoom MS pedal found" | Check the USB connection, then tap **Connect** or reload the page. |
-| Page does not react after switching apps | Web MIDI Browser was closed by iPadOS. Close it completely and open it again. Use Split View to avoid this. |
+| Page does not react after switching apps | Reload the page or tap **Connect**. If that does not help, close the browser app completely and open it again. |
 | A change does not arrive on the pedal | ☰ → **Copy MIDI log** and send the text to whoever maintains the page. |
 | A patch was overwritten unexpectedly | Auto Save is probably on. Restore the patch from a backup (☰ → backup → patch → Write to slot) and turn Auto Save off. |
 | New version not visible | GitHub Pages caches the page for up to 10 minutes. Reload later. |

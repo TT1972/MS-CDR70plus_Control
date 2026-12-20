@@ -259,7 +259,7 @@ const isZoom = (d, a, b) => d[0] === 0xF0 && d[1] === 0x52 && d[3] === devId && 
 
 function connect() {
   trace("connect");
-  if (!navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the Web MIDI Browser app.", true); $("connect").style.display = "inline-block"; return; }
+  if (!navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the MIDIWeb Browser app.", true); $("connect").style.display = "inline-block"; return; }
   navigator.requestMIDIAccess({ sysex: true }).then(m => {
     midi = m; pickPorts();
     m.onstatechange = () => { if (!out || !inp || out.state !== "connected") pickPorts(); };
