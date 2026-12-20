@@ -4,6 +4,8 @@ MS-70CDR+ Control is a web page that controls a Zoom MS-70CDR+ effects pedal ove
 
 Page: https://tt1972.github.io/MS-CDR70plus_Control/
 
+> **Warning – use at your own risk.** This is an unofficial hobby project, not made or supported by Zoom. It writes data to the pedal via SysEx. Before you try it, back up all your patches (☰ → **Back up all patches from pedal**) and keep a copy outside the browser (☰ → **Save library file…**). The software is provided "as is", without warranty of any kind. The authors accept no liability for lost patches or damage to the pedal or any other device.
+
 ---
 
 ## 1. Setup
