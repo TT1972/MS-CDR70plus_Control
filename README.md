@@ -7,6 +7,8 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series).
 - Turn effects on and off, and adjust every parameter with sliders.
 - **Bypass** turns off all active effects of the chain and restores exactly those effects afterwards.
 - Reorder effects in the chain with the ◀ ▶ buttons on each effect.
+- Build chains: change, add (up to 6) or remove effects via the ⋯ menu or "+ Add effect", rename the patch, or start a new empty chain (☰).
+- The effect shown on the pedal's display is highlighted; tapping an effect shows it on the pedal.
 - **Store** writes the current edits into the selected patch slot.
 - Library (☰): save patches on the device, back up all patches from the pedal, write saved patches to any slot, export as `.zptc` file or as text, import files (Files app, including Google Drive/iCloud) or pasted text. `.zptc` files are compatible with sym.bios.is.
 
@@ -23,6 +25,7 @@ Other MS Plus models may connect, but effect and parameter names come from the M
 
 ## Structure
 - `index.html`: the ready-to-use page (effect table embedded).
+- `zoompatch.js`: zoom-explorer's `ZoomPatch` class, bundled with esbuild from `src/zoompatch-entry.ts` (`esbuild zoompatch-entry.ts --bundle --format=iife --target=es2020`). Used to add and remove effects and rename patches.
 - `src/template.html` + `src/mkmap.py`: source. Run `python3 src/mkmap.py zoom-effect-mappings-ms70cdrp.json map.json`, then replace `__FXMAP__` in the template with the contents of `map.json`.
 
 ## Credits

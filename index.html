@@ -44,6 +44,12 @@
   .param { display:grid; grid-template-columns:70px minmax(0,1fr) 62px; align-items:center; gap:8px; }
   .pname { font-size:13px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pval { font-size:14px; text-align:right; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .addcard { display:flex; align-items:center; justify-content:center; min-height:120px; border:1px dashed var(--line); border-radius:14px; background:none; color:var(--dim); font-size:16px; }
+  #cats { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  #fxgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr)); gap:8px; }
+  #fxgrid button { min-height:48px; text-align:left; }
+  #fxgrid button.cur { border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc); }
+  input[type=text] { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; min-height:44px; font-size:16px; padding:0 10px; flex:1 1 200px; }
   input[type=range] { width:100%; height:34px; accent-color:var(--acc); }
 
   /* overlays */
@@ -82,6 +88,7 @@
 </style>
 </head>
 <body>
+<script src="zoompatch.js"></script>
 <div id="bar">
   <span id="dot" title="MIDI status"></span>
   <button id="connect" class="on">Connect</button>
@@ -101,6 +108,12 @@
   <div class="obody"><div id="grid"></div></div>
 </div>
 
+<!-- effect picker -->
+<div id="ovFx" class="overlay">
+  <div class="ohead"><h2 id="fxTitle">Choose effect</h2><button class="small close">Close</button></div>
+  <div class="obody"><div id="cats"></div><div id="fxgrid"></div></div>
+</div>
+
 <!-- library -->
 <div id="ovLib" class="overlay">
   <div class="ohead"><h2>Library</h2><button class="small close">Close</button></div>
@@ -113,6 +126,11 @@
         <button id="copyText">Copy as text</button>
       </div>
       <p class="note" id="shareNote"></p>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="newName" maxlength="28" placeholder="Patch name" autocomplete="off">
+        <button id="rename">Rename</button>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="newPatch">Start a new empty chain</button></div>
     </section>
     <section>
       <h3>Saved patches (on this iPad)</h3>
@@ -418,6 +436,9 @@ function render() {
     const nm = document.createElement("span"); nm.className = "fxname";
     nm.textContent = fx.id === 0 ? "(empty)" : (inf ? inf[0] : "Effect " + fx.id.toString(16));
     head.append(nr, left, right, nm);
+    const mb = document.createElement("button"); mb.className = "mv small"; mb.textContent = "⋯"; mb.setAttribute("aria-label", "Effect menu");
+    mb.onclick = () => effectMenu(slot);
+    head.appendChild(mb);
     if (fx.id !== 0) {
       const t = document.createElement("button");
       t.className = "toggle small" + (fx.on ? " on" : ""); t.textContent = fx.on ? "ON" : "OFF";
@@ -436,6 +457,11 @@ function render() {
     });
     box.appendChild(card);
   });
+  if (n < MAXFX) {
+    const add = document.createElement("button"); add.className = "addcard"; add.textContent = "+ Add effect";
+    add.onclick = () => pickEffect("Add effect", null, id => addEffect(n, id));
+    box.appendChild(add);
+  }
 }
 
 function markSel() {
@@ -540,6 +566,97 @@ async function moveEffect(a, b) {
   await sleep(400);
   await requestPatch();                          // read back what the pedal really has
 }
+
+// ---------- building chains (uses zoom-explorer's ZoomPatch) ----------
+const MAXFX = 6;
+const CATS = { 1: "Dynamics", 2: "Filter", 6: "Modulation", 7: "SFX", 8: "Delay", 9: "Reverb" };
+if (window.ZP) ZP.setLogLevel(ZP.LogLevel.Error);
+async function editChain(change) {
+  if (!rawPatch || !window.ZP) return false;
+  if (bypassed) { await info("Turn bypass off first."); return false; }
+  let data;
+  try {
+    const zp = ZP.ZoomPatch.fromPatchData(rawPatch);
+    if (change(zp) === false) return false;
+    data = zp.buildPTCFChunk(zp.nameLength);
+  } catch (e) { data = null; }
+  if (!data || (patchLen && data.length > patchLen)) { status("Could not build the patch.", true); return false; }
+  if (!uploadCurrent(data)) return false;
+  rawPatch = data; patch = parsePatch(data); setEdited(); render();
+  await sleep(400);
+  await requestPatch();
+  return true;
+}
+function newSettings(id) {
+  const s = new ZP.EffectSettings(), inf = fxInfo(id);
+  s.id = id; s.enabled = true;
+  s.parameters = inf ? inf[1].map(pm => pm[2] || 0) : [];
+  while (s.parameters.length < 19) s.parameters.push(0);
+  return s;
+}
+function addEffect(slot, id) {
+  return editChain(zp => {
+    const empty = zp.effectSettings.length === 1 && zp.effectSettings[0].id === 0;
+    if (!empty && zp.effectSettings.length >= MAXFX) return false;
+    zp.addEffectInSlot(empty ? 0 : slot, newSettings(id));
+  });
+}
+function removeEffect(slot) { return editChain(zp => { zp.deleteEffectInSlot(slot); }); }
+async function changeEffect(slot, id) {
+  if (bypassed) { await info("Turn bypass off first."); return; }
+  if (patch.effects[slot].id === 0) { await addEffect(slot, id); return; }   // empty patch: add instead
+  zoom([0x64, 0x20, 0x00, slot, 0x01, id & 0x7F, (id >>> 7) & 0x7F, (id >>> 14) & 0x7F, (id >>> 21) & 0x7F, (id >>> 28) & 0x7F]);
+  setEdited();
+  await sleep(400);
+  await requestPatch();
+}
+async function effectMenu(slot) {
+  const fx = patch.effects[slot], n = patch.effects.length, empty = fx.id === 0;
+  const opts = [{ label: "Change effect", cls: "on" }];
+  if (!empty && n < MAXFX) opts.push({ label: "Add effect after" });
+  if (!empty) opts.push({ label: "Remove", cls: "danger" });
+  opts.push({ label: "Cancel" });
+  const i = await ask("Effect " + (slot + 1) + (empty ? "" : ": " + (fxInfo(fx.id) ? fxInfo(fx.id)[0] : "")), opts);
+  const what = opts[i].label;
+  if (what === "Change effect") pickEffect("Change effect " + (slot + 1), fx.id, id => changeEffect(slot, id));
+  else if (what === "Add effect after") pickEffect("Add after effect " + (slot + 1), null, id => addEffect(slot + 1, id));
+  else if (what === "Remove") removeEffect(slot);
+}
+let pickCat = 1;
+function pickEffect(title, curId, done) {
+  $("fxTitle").textContent = title;
+  if (curId) pickCat = (curId >>> 24) || pickCat;
+  const draw = () => {
+    const cats = $("cats"); cats.innerHTML = "";
+    Object.keys(CATS).forEach(c => {
+      const b = document.createElement("button"); b.className = "small" + (+c === pickCat ? " on" : ""); b.textContent = CATS[c];
+      b.onclick = () => { pickCat = +c; draw(); };
+      cats.appendChild(b);
+    });
+    const g = $("fxgrid"); g.innerHTML = "";
+    Object.keys(FXMAP).map(k => parseInt(k, 16)).filter(id => (id >>> 24) === pickCat)
+      .sort((a, b) => FXMAP[("0000000" + a.toString(16)).slice(-8)][0].localeCompare(FXMAP[("0000000" + b.toString(16)).slice(-8)][0]))
+      .forEach(id => {
+        const b = document.createElement("button"); b.textContent = fxInfo(id)[0]; if (id === curId) b.className = "cur";
+        b.onclick = () => { $("ovFx").classList.remove("open"); done(id); };
+        g.appendChild(b);
+      });
+  };
+  draw(); open("ovFx");
+}
+$("rename").onclick = async () => {
+  const nm = $("newName").value.trim();
+  if (!nm) return;
+  if (await editChain(zp => { zp.name = nm; })) { status("Renamed to \"" + nm + "\". Tap Store to keep it."); $("newName").value = ""; }
+};
+$("newPatch").onclick = async () => {
+  if (!rawPatch) return;
+  if (!(await confirmIt("Clear all effects of the current patch and start a new chain? Nothing is stored until you tap Store.", "Start new"))) return;
+  if (await editChain(zp => { while (zp.effectSettings.length > 1) zp.deleteEffectInSlot(zp.effectSettings.length - 1); zp.deleteEffectInSlot(0); zp.name = "New chain"; })) {
+    $("ovLib").classList.remove("open");
+    status("Empty chain. Add effects with \"+ Add effect\", then tap Store.");
+  }
+};
 
 // ---------- patch overview ----------
 function open(id) { $(id).classList.add("open"); }
