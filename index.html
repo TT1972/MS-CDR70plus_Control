@@ -884,7 +884,7 @@ function libRow(it, idx) {
   for (let i = 0; i < numPatches; i++) { const o = document.createElement("option"); o.value = i; o.textContent = (i + 1) + (names[i] ? " " + names[i] : ""); sel.appendChild(o); }
   const m = /slot (\d+)/.exec(it.note || "");
   sel.value = m && +m[1] <= numPatches ? +m[1] - 1 : curSlot();
-  const wr = document.createElement("button"); wr.className = "small"; wr.textContent = "Write to slot";
+  const wr = document.createElement("button"); wr.className = "small"; wr.textContent = "Write";
   wr.onclick = async () => {
     const s = +sel.value;
     if (!(await confirmIt("Write \"" + it.name + "\" to slot " + (s + 1) + (names[s] ? " (now \"" + names[s] + "\")" : "") + "? The patch there will be overwritten.", "Write"))) return;
@@ -896,8 +896,11 @@ function libRow(it, idx) {
   dl.onclick = () => downloadBytes(unb64(it.data), it.name + ".70cdrp.zptc");
   const del = document.createElement("button"); del.className = "small danger"; del.textContent = "Delete";
   del.onclick = async () => { if (await confirmIt("Delete \"" + it.name + "\" from the library?", "Delete")) { const l2 = loadLib(); l2.splice(idx, 1); saveLib(l2); openItem = null; drawLib(); } };
-  acts.append(tryBtn, sel, wr, dl, del);
-  row.appendChild(acts);
+  acts.append(tryBtn, dl, del);
+  const acts2 = document.createElement("div"); acts2.className = "acts";
+  const lb = document.createElement("span"); lb.className = "note"; lb.style.margin = "0"; lb.textContent = "Store permanently in slot";
+  acts2.append(lb, sel, wr);
+  row.append(acts, acts2);
   return row;
 }
 const openSets = {};

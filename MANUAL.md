@@ -104,7 +104,7 @@ The library is an archive on the iPad, separate from the pedal. Nothing in the l
 ### Saved patches
 Tap a name to show its actions:
 - **Try on pedal** – plays the patch right away without storing it. **Only with Auto Save off!** With Auto Save on, the pedal stores it in the current slot by itself. The page asks about this before trying (until you tap *Don't ask again*).
-- **Write to slot** – stores it permanently into the chosen slot (its original slot is preselected).
+- **Store permanently in slot … Write** – stores it permanently into the chosen slot (its original slot is preselected). The slot choice applies only to this button; *Try on pedal* always plays the patch in the current slot without storing it.
 - **Save file…** / **Delete**.
 
 ### Backups
@@ -148,7 +148,7 @@ Changes by the controller are like changes on the screen: they are played on the
 | Red dot, "No Zoom MS pedal found" | Check the USB connection, then tap **Connect** or reload the page. |
 | Page does not react after switching apps | Reload the page or tap **Connect**. If that does not help, close the browser app completely and open it again. |
 | A change does not arrive on the pedal | ☰ → **Copy MIDI log** and send the text to whoever maintains the page. |
-| A patch was overwritten unexpectedly | Auto Save is probably on. Restore the patch from a backup (☰ → backup → patch → Write to slot) and turn Auto Save off. |
+| A patch was overwritten unexpectedly | Auto Save is probably on. Restore the patch from a backup (☰ → backup → patch → Write) and turn Auto Save off. |
 | New version not visible | GitHub Pages caches the page for up to 10 minutes. Reload later. |
 
 The **Session trace** (☰, bottom) records connects and app switches and survives crashes. **Copy trace** copies it for troubleshooting.
