@@ -30,6 +30,7 @@ Page: https://tt1972.github.io/MS-CDR70plus_Control/
 | *edited* | Shown when the current patch has changes that are not stored |
 | **Bypass** | Turns all active effects off; tap again to turn exactly those effects back on |
 | **Store** | Stores the current chain into a slot of your choice |
+| **Learn** | Only shown when a MIDI controller is chosen: assign controller knobs to sliders (see chapter 8) |
 | ☰ | Opens the **library** and tools |
 
 Below the bar, a status line shows progress and messages.
