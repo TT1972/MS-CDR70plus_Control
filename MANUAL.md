@@ -103,7 +103,7 @@ The library is an archive on the iPad, separate from the pedal. Nothing in the l
 
 ### Saved patches
 Tap a name to show its actions:
-- **Try on pedal** – plays the patch right away without storing it.
+- **Try on pedal** – plays the patch right away without storing it. **Only with Auto Save off!** With Auto Save on, the pedal stores it in the current slot by itself. The page asks about this before trying (until you tap *Don't ask again*).
 - **Write to slot** – stores it permanently into the chosen slot (its original slot is preselected).
 - **Save file…** / **Delete**.
 

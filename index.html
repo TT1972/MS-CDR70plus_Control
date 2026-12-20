@@ -873,7 +873,13 @@ function libRow(it, idx) {
   if (openItem !== idx) return row;
   const acts = document.createElement("div"); acts.className = "acts";
   const tryBtn = document.createElement("button"); tryBtn.className = "small"; tryBtn.textContent = "Try on pedal";
-  tryBtn.onclick = async () => { const p = unb64(it.data); if (uploadCurrent(p)) { rawPatch = p; patch = parsePatch(p); bypassed = null; setEdited(); render(); $("ovLib").classList.remove("open"); status("Playing \"" + it.name + "\" (not stored). Tap Store to keep it in slot " + (curSlot() + 1) + "."); } };
+  tryBtn.onclick = async () => {
+    if (localStorage.getItem("ms70cdrp.autosaveok") !== "1") {
+      const c = await ask("Is Auto Save off on the pedal? If it is on, the pedal stores this patch in the current slot " + (curSlot() + 1) + " by itself and the patch there is lost.", [{ label: "Cancel" }, { label: "Auto Save is off" }, { label: "Don't ask again", cls: "warn" }]);
+      if (c === 0) return;
+      if (c === 2) try { localStorage.setItem("ms70cdrp.autosaveok", "1"); } catch (e) { /* ignore */ }
+    }
+    const p = unb64(it.data); if (uploadCurrent(p)) { rawPatch = p; patch = parsePatch(p); bypassed = null; setEdited(); render(); $("ovLib").classList.remove("open"); status("Playing \"" + it.name + "\" (not stored). Tap Store to keep it in slot " + (curSlot() + 1) + "."); } };
   const sel = document.createElement("select");
   for (let i = 0; i < numPatches; i++) { const o = document.createElement("option"); o.value = i; o.textContent = (i + 1) + (names[i] ? " " + names[i] : ""); sel.appendChild(o); }
   const m = /slot (\d+)/.exec(it.note || "");
