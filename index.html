@@ -398,7 +398,7 @@ function takePatch(d) {
   const ptcfLen = i32(e, 4);
   rawPatch = e.slice(0, Math.min(ptcfLen || len, len));
   patch = parsePatch(rawPatch);
-  if (patch) names[curSlot()] = patch.name;
+  if (patch && !edited) names[curSlot()] = patch.name;   // edits are not stored yet
   render();
 }
 async function requestPatch() {
