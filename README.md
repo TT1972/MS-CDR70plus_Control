@@ -6,7 +6,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series).
 - Switch patches with the arrows or from an overview grid of all 50 patches (tap the patch name).
 - Turn effects on and off, and adjust every parameter with sliders.
 - **Bypass** turns off all active effects of the chain and restores exactly those effects afterwards.
-- Reorder effects in the chain with the ◀ ▶ buttons on each effect.
+- Reorder effects by dragging an effect at its ⠿ grip, or with the ◀ ▶ buttons.
 - Build chains: change, add (up to 6) or remove effects via the ⋯ menu or "+ Add effect", rename the patch, or start a new empty chain (☰).
 - The effect shown on the pedal's display is highlighted; tapping an effect shows it on the pedal.
 - **Store** writes the current edits into the selected patch slot.
