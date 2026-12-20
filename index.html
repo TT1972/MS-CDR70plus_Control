@@ -403,7 +403,8 @@ function padded(p) {
 }
 function uploadCurrent(p) {
   const a = padded(p);
-  return zoom([0x64, 0x12, 0x01, a.length & 0x7F, (a.length >> 7) & 0x7F].concat(eight2seven(a), crcBytes(a)));
+  // same as zoom-explorer's sendCurrentPatchData(): V1 current-patch dump (28), 7-bit data, no length, no CRC
+  return zoom([0x28].concat(eight2seven(a)));
 }
 async function uploadToSlot(p, slot) {
   const a = padded(p), b = Math.floor(slot / perBank), pr = slot % perBank;
