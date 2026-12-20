@@ -34,6 +34,8 @@
   #slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px,1fr)); gap:12px; padding:12px; }
   .slot { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
   .slot.off { opacity:.55; }
+  .slot.sel { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
+  .slot.off.sel { opacity:.8; }
   .slothead { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
   .slotnr { color:var(--dim); font-size:13px; width:16px; }
   .fxname { flex:1; font-weight:600; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -257,6 +259,10 @@ function onMessage(ev) {
   }
   if (devId === null || d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== devId) return;
   if (d[4] === 0x64 && d[5] === 0x12) { takePatch(d); return; }
+  if (d[4] === 0x64 && d[5] === 0x20 && d[6] === 0x00 && d[7] === 0x64 && d[8] === 0x01) { // effect selected on the pedal
+    if (patch && d[9] < patch.effects.length) { patch.sel = d[9]; markSel(); }
+    return;
+  }
   if (d[4] === 0x64 && d[5] === 0x20 && d[6] === 0x00 && d[7] < 0x40) { // parameter changed on the pedal
     const slot = d[7], pn = d[8], val = d[9] + (d[10] << 7) + (d[11] << 14);
     if (!patch || !patch.effects[slot]) return;
@@ -332,7 +338,9 @@ function parsePatch(p) {
     for (let w = 0; w < WIDTHS.length && bp - WIDTHS[w] >= 0; w++) { params.push(bits(r, bp - WIDTHS[w] + 1, bp)); bp -= WIDTHS[w]; }
     fx.push({ on, id, params });
   }
-  return { name: patchName(p), effects: fx };
+  let sel = 0;
+  if (c.PRM2 && c.PRM2.len > 10) sel = (p[c.PRM2.off + 10] & 0xE0) >> 5;
+  return { name: patchName(p), effects: fx, sel: sel < fx.length ? sel : 0 };
 }
 // 64 12 01 <len LSB> <len MSB> <7-bit data> <5 CRC> F7
 function takePatch(d) {
@@ -398,7 +406,9 @@ function render() {
   patch.effects.forEach((fx, slot) => {
     const inf = fxInfo(fx.id);
     const card = document.createElement("div");
-    card.className = "slot" + (fx.on ? "" : " off");
+    card.className = "slot" + (fx.on ? "" : " off") + (slot === patch.sel ? " sel" : "");
+    card.dataset.slot = slot;
+    card.addEventListener("pointerdown", e => { if (!e.target.closest("button")) selectSlot(slot); });
     const head = document.createElement("div"); head.className = "slothead";
     const nr = document.createElement("span"); nr.className = "slotnr"; nr.textContent = slot + 1;
     const left = document.createElement("button"); left.className = "mv small"; left.textContent = "◀"; left.disabled = slot === 0; left.setAttribute("aria-label", "Move effect left");
@@ -426,6 +436,16 @@ function render() {
     });
     box.appendChild(card);
   });
+}
+
+function markSel() {
+  document.querySelectorAll("#slots .slot").forEach(c => c.classList.toggle("sel", patch && +c.dataset.slot === patch.sel));
+}
+// show this effect on the pedal's display
+function selectSlot(slot) {
+  if (!patch || patch.sel === slot) return;
+  patch.sel = slot; markSel();
+  zoom([0x64, 0x20, 0x00, 0x64, 0x01, slot, 0, 0, 0, 0]);
 }
 
 // ---------- sending edits ----------
@@ -515,7 +535,8 @@ async function moveEffect(a, b) {
     }
   }
   if (!uploadCurrent(p)) return;
-  rawPatch = p; patch = parsePatch(p); setEdited(); render();
+  rawPatch = p; patch = parsePatch(p); patch.sel = b; setEdited(); render();
+  zoom([0x64, 0x20, 0x00, 0x64, 0x01, b, 0, 0, 0, 0]);
   await sleep(400);
   await requestPatch();                          // read back what the pedal really has
 }
