@@ -43,7 +43,7 @@ Each effect of the chain is shown as a card, in the order of the chain.
 
 - **ON / OFF** turns the effect on or off.
 - **Sliders** set the parameters. Names and values are shown as on the pedal (note values such as 1/4, 1/8T = triplet, 1/4. = dotted).
-- **Turquoise frame:** the effect currently shown on the pedal's display. Tap a card (not a button) to show that effect on the pedal. Selecting an effect on the pedal moves the frame as well.
+- **Turquoise frame:** the effect currently shown on the pedal's display. Tap a card (not a button) to show that effect on the pedal. Selecting an effect on the pedal moves the frame as well. When you switch patches, effect 1 is selected.
 - Changes made on the pedal itself (knobs, switches) appear on the page automatically.
 
 All changes go to the pedal's edit buffer first. They are kept only if you tap **Store** (or if Auto Save is on).

@@ -217,6 +217,7 @@ let patch = null;          // parsed current patch
 let rawPatch = null;       // 8-bit PTCF bytes of the current patch (exactly PTCF length)
 let names = [];            // patch names by slot
 let edited = false;
+let firstFx = false;      // after a patch change, show effect 1
 let bypassed = null;       // null, or array of slots that were on before bypass
 const waiters = [];
 const timers = {};
@@ -329,7 +330,7 @@ function onMessage(ev) {
   }
   if (st === 0xB0 && d[1] === 0x20) { bank = d[2]; return; }
   if (st === 0xC0) {           // patch changed on the pedal
-    program = d[1]; edited = false; bypassed = null; showHead();
+    program = d[1]; edited = false; bypassed = null; firstFx = true; showHead();
     clearTimeout(timers.pc); timers.pc = setTimeout(requestPatch, 150); return;
   }
   if (devId === null || d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== devId) return;
@@ -425,6 +426,10 @@ function takePatch(d) {
   rawPatch = e.slice(0, Math.min(ptcfLen || len, len));
   patch = parsePatch(rawPatch);
   if (patch && !edited) names[curSlot()] = patch.name;   // edits are not stored yet
+  if (patch && firstFx) {
+    firstFx = false;
+    if (patch.sel !== 0 && patch.effects.length) { patch.sel = 0; zoom([0x64, 0x20, 0x00, 0x64, 0x01, 0, 0, 0, 0, 0]); }
+  }
   render();
 }
 async function requestPatch() {
@@ -581,7 +586,7 @@ async function selectPatch(n) {
   n = (n + numPatches) % numPatches;
   bank = Math.floor(n / perBank); program = n % perBank;
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]);
-  edited = false; bypassed = null; patch = null; render();
+  edited = false; bypassed = null; patch = null; firstFx = true; render();
   await sleep(250);
   await requestPatch();
 }
