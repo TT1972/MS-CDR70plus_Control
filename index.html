@@ -102,9 +102,10 @@
       <h3>Current patch</h3>
       <div class="row">
         <button id="libSave">Save to library</button>
-        <button id="fileSave">Download file</button>
+        <button id="fileSave">Save file…</button>
         <button id="copyText">Copy as text</button>
       </div>
+      <p class="note" id="shareNote"></p>
     </section>
     <section>
       <h3>Saved patches (on this iPad)</h3>
@@ -112,7 +113,7 @@
       <div class="row" style="margin-top:10px">
         <button id="backupAll">Back up all patches from pedal</button>
         <button id="libExport">Copy library as text</button>
-        <button id="libDownload">Download library</button>
+        <button id="libDownload">Save library file…</button>
       </div>
     </section>
     <section>
@@ -603,13 +604,24 @@ $("backupAll").onclick = async () => {
 };
 
 // files and text
-function downloadBytes(bytes, filename) {
+async function downloadBytes(bytes, filename, mime) {
+  filename = filename.replace(/[\/\\:*?"<>|]/g, "_");
+  mime = mime || "application/octet-stream";
+  // 1) share sheet (lets you "Save to Files", incl. Google Drive)
   try {
-    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-    const a = document.createElement("a"); a.href = url; a.download = filename.replace(/[\/\\:*?"<>|]/g, "_");
+    if (navigator.share) {
+      const file = new File([bytes], filename, { type: mime });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; }
+    }
+  } catch (e) { if (e && e.name === "AbortError") return; log("!", []); }
+  // 2) classic download
+  try {
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const a = document.createElement("a"); a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-  } catch (e) { status("Download is not supported here. Use \"Copy as text\" instead.", true); }
+    status("If nothing happened, this browser cannot save files. Use \"Copy as text\" instead.");
+  } catch (e) { status("Saving files is not supported here. Use \"Copy as text\" instead.", true); }
 }
 async function copy(text, what) {
   try { await navigator.clipboard.writeText(text); status(what + " copied. Paste it into Notes, a Drive document or a message to keep it."); }
@@ -619,7 +631,7 @@ $("fileSave").onclick = async () => { if (!rawPatch) return; await requestPatch(
 $("copyText").onclick = async () => { if (!rawPatch) return; await requestPatch(); copy("MS70CDRP-PATCH:" + b64(rawPatch), "Patch"); };
 const libText = () => JSON.stringify({ format: "ms70cdrp-library", version: 1, patches: loadLib() });
 $("libExport").onclick = () => copy(libText(), "Library");
-$("libDownload").onclick = () => downloadBytes(new TextEncoder().encode(libText()), "ms70cdrp-library.json");
+$("libDownload").onclick = () => downloadBytes(new TextEncoder().encode(libText()), "ms70cdrp-library.json", "application/json");
 
 function importBytes(u8, fname) {
   // library file (JSON)?
@@ -648,6 +660,7 @@ $("fileOpen").onchange = e => {
 $("pasteImport").onclick = () => importText($("pasteBox").value);
 
 window.addEventListener("pagehide", () => { if (devId !== null) zoom([0x51]); });
+$("shareNote").textContent = navigator.share ? "" : "Note: this browser has no share sheet, so saving files may not work. Copy as text instead.";
 showHead();
 connect();
 }
