@@ -161,6 +161,7 @@
       <div id="trace" class="note" style="white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:11px"></div>
       <div class="row" style="margin:6px 0 16px"><button class="small" id="traceCopy">Copy trace</button><button class="small" id="traceClear">Clear</button></div>
       <h3>MIDI log</h3>
+      <div class="row" style="margin-bottom:6px"><button class="small" id="logCopy">Copy MIDI log</button></div>
       <div id="log"></div>
     </section>
   </div>
@@ -190,7 +191,10 @@ const hex = a => Array.prototype.map.call(a, b => ("0" + b.toString(16)).slice(-
 const curSlot = () => bank * perBank + program;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+const fullLog = [];
 function log(dir, d) {
+  fullLog.unshift(new Date().toLocaleTimeString("en-GB") + " " + dir + " " + hex(d));
+  if (fullLog.length > 60) fullLog.length = 60;
   const el = $("log");
   const txt = d.length > 32 ? hex(d.slice(0, 32)) + " … (" + d.length + " bytes)" : hex(d);
   el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 10000);
@@ -707,13 +711,16 @@ $("newPatch").onclick = async () => {
   $("ovLib").classList.remove("open");
   // the pedal does not accept a patch without any effect, so a new chain starts with one
   pickEffect("First effect of the new chain", null, async id => {
-    const ok = await editChain(zp => {
-      while (zp.effectSettings.length > 1) zp.deleteEffectInSlot(zp.effectSettings.length - 1);
-      zp.deleteEffectInSlot(0);
-      zp.addEffectInSlot(0, newSettings(id));
-      zp.name = "New chain";
-    });
-    if (ok) status("New chain. Add more effects with \"+ Add effect\", then tap Store.");
+    // step by step with operations the pedal accepts: remove effects one at a time, then swap the type of the last one
+    while (patch && patch.effects.length > 1) {
+      const before = patch.effects.length;
+      status("Removing effect " + before + " …");
+      await removeEffect(before - 1);
+      if (!patch || patch.effects.length >= before) { status("The pedal did not accept removing an effect.", true); return; }
+    }
+    await changeEffect(0, id);
+    const ok = await editChain(zp => { zp.name = "New chain"; });
+    status(ok ? "New chain. Add more effects with \"+ Add effect\", then tap Store." : "New chain created, but renaming failed.", !ok);
   });
 };
 
@@ -844,6 +851,7 @@ async function restoreSet(items) {
 }
 const showTrace = () => { let l = []; try { l = JSON.parse(localStorage.getItem(TRACEKEY) || "[]"); } catch (e) {} $("trace").textContent = l.join("\n") || "(empty)"; return l.join("\n"); };
 $("menu").onclick = () => { openItem = null; drawLib(); showTrace(); open("ovLib"); };
+$("logCopy").onclick = () => copy("MS-70CDR+ Control MIDI log (newest first, full bytes)\n" + fullLog.join("\n"), "MIDI log");
 $("traceCopy").onclick = () => copy(showTrace(), "Trace");
 $("traceClear").onclick = () => { try { localStorage.removeItem(TRACEKEY); } catch (e) {} showTrace(); };
 $("libSave").onclick = async () => {
