@@ -16,7 +16,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series), mad
 - The effect shown on the pedal's display is highlighted; tapping an effect shows it on the pedal.
 - Try before you store: every change, and every library patch opened with **Try on pedal**, plays live on the pedal but is only written to a patch slot when you tap **Store** or **Write to slot** (with Auto Save off on the pedal).
 - **Store** writes the current chain into any patch slot; the slot grid shows what is stored there now.
-- Library (☰): keep patches on the device, back up all patches from the pedal, restore a whole backup or single patches, save `.zptc` and library files through the share sheet (e.g. to Files or Google Drive), import files or pasted text. `.zptc` files are compatible with sym.bios.is.
+- Library (☰): keep patches on the device, back up all patches from the pedal, restore a whole backup or single patches, save `.zptc` and library files through the share sheet (e.g. to Files or Google Drive), import patch files or pasted text and try them on the pedal or write them to any slot. `.zptc` files are compatible with sym.bios.is.
 - Copyable MIDI log and a session trace for troubleshooting.
 
 ## Quick start
