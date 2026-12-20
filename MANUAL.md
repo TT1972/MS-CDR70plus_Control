@@ -12,7 +12,7 @@ Page: https://tt1972.github.io/MS-CDR70plus_Control/
 
 1. Connect the MS-70CDR+ to the iPad (or computer) via USB, directly or through a hub or docking station.
 2. iPad: install **[MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617)** from the App Store.
-3. Open the page address in MIDIWeb Browser. The page connects to the pedal by itself. The dot at the top left turns turquoise when the pedal is connected. If it stays red, check the cable and tap **Connect**.
+3. Open the page address in MIDIWeb Browser. On first use, the app asks for MIDI access: tap **Allow**. The page then connects to the pedal by itself. The dot at the top left turns turquoise when the pedal is connected. If it stays red, check the cable and tap **Connect**.
 4. **Recommended:** switch **Auto Save off** in the pedal's settings. With Auto Save on, the pedal stores every change into the current patch slot after a few seconds, even without tapping Store. With Auto Save off, nothing is stored until you tap **Store**.
 5. Optional: add the page as a favourite in MIDIWeb Browser.
 

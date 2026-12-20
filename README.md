@@ -20,7 +20,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series), mad
 
 ## Quick start
 1. Connect the MS-70CDR+ via USB.
-2. Open the page in a browser with Web MIDI and SysEx support: Chrome or Edge on desktop. On iPad/iPhone, Safari does not support Web MIDI; use the [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617) app.
+2. Open the page in a browser with Web MIDI and SysEx support: Chrome or Edge on desktop. On iPad/iPhone, Safari does not support Web MIDI; use the [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617) app and tap **Allow** when it asks for MIDI access.
 3. The page connects automatically (tap **Connect** if it does not).
 4. Recommended: turn **Auto Save off** on the pedal. Otherwise the pedal stores every change in the current slot by itself.
 
