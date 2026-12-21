@@ -49,7 +49,7 @@ Each effect of the chain is shown as a card, in the order of the chain.
 
 ### Detail view
 Tap the **effect name** on a card (or ⋯ → **Details**) to open the detail view of that effect:
-- Left: name and category, **ON/OFF**, **Solo** and **Change effect…**.
+- Left: a coloured card with the effect name and category, **ON/OFF**, **Solo** and **Change effect…**.
 - Right: wide sliders for finer adjustment, with **−** and **+** buttons that change the value by one step.
 - ◀ ▶ at the top switch to the previous or next effect of the chain; **Close** returns to the cards.
 - With a MIDI controller chosen (chapter 8), a **Learn** button appears at the top of the detail view as well. It works as in the card view: tap Learn, tap a slider or ON/OFF, turn or press a control; tap an assigned slider in Learn mode to **Unassign** it.

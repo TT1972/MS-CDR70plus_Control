@@ -102,7 +102,6 @@
   .dicon { height:120px; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#0c1715; font-weight:700; text-align:center; padding:8px; }
   .dicon .big { font-size:26px; line-height:1.1; word-break:break-word; }
   .dicon .cat { font-size:13px; opacity:.75; margin-top:4px; text-transform:uppercase; letter-spacing:.05em; }
-  .dname { font-size:22px; font-weight:700; }
   .dpos { color:var(--dim); font-size:14px; }
   .dleft button { min-height:52px; font-size:16px; }
   .drow { display:grid; grid-template-columns:100px 48px minmax(0,1fr) 48px 84px; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); }
@@ -646,11 +645,10 @@ function drawDetail() {
   const icon = document.createElement("div"); icon.className = "dicon"; icon.style.background = CATCOL[cat] || "#8b909a";
   if (!fx.on) icon.style.opacity = ".45";
   icon.innerHTML = '<span class="big"></span><span class="cat"></span>';
-  icon.firstChild.textContent = fx.id === 0 ? "–" : (inf ? inf[0] : "?");
+  icon.firstChild.textContent = fx.id === 0 ? "(empty)" : (inf ? inf[0] : "Effect " + fx.id.toString(16));
   icon.lastChild.textContent = CATS[cat] || "";
-  const nm = document.createElement("div"); nm.className = "dname"; nm.textContent = fx.id === 0 ? "(empty)" : (inf ? inf[0] : "Effect " + fx.id.toString(16));
   const pos = document.createElement("div"); pos.className = "dpos"; pos.textContent = (CATS[cat] || "") + " · position " + (slot + 1) + " of " + n;
-  L.append(icon, nm, pos);
+  L.append(icon, pos);
   if (fx.id !== 0) {
     const t = document.createElement("button"); t.className = "dtoggle" + (fx.on ? " on" : "") + (findMap(slot, -1, fx.id) ? " mapped" : ""); t.textContent = fx.on ? "ON" : "OFF";
     t.onclick = () => { if (learning) { setTarget(slot, -1, t); return; } toggleFx(slot); };
