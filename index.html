@@ -84,8 +84,14 @@
   .param.mapped .pname { color:var(--acc); }
   .param.mapped .pname::before { content:"● "; }
   .toggle.mapped { box-shadow:inset 0 -3px 0 var(--acc); }
-  body.learning #slots input[type=range], body.learning #slots .toggle { outline:2px dashed var(--warn); outline-offset:2px; border-radius:8px; }
-  body.learning #slots .target { outline:3px solid var(--warn) !important; }
+  body.learning #slots input[type=range], body.learning #slots .toggle, body.learning #dRight input[type=range], body.learning #dLeft .dtoggle { outline:2px dashed var(--warn); outline-offset:2px; border-radius:8px; }
+  body.learning .target { outline:3px solid var(--warn) !important; }
+  .drow.mapped .pname { color:var(--acc); }
+  .drow.mapped .pname::before { content:"● "; }
+  .dtoggle.mapped { box-shadow:inset 0 -4px 0 var(--acc); }
+  #dStatus { padding:4px 14px; color:var(--dim); font-size:13px; }
+  #dStatus:empty { display:none; }
+  #dStatus.err { color:var(--err); }
   .maprow { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .maprow span { flex:1; }
   .solo { width:36px; padding:0; }
@@ -154,7 +160,8 @@
 
 <!-- effect detail -->
 <div id="ovDetail" class="overlay">
-  <div class="ohead"><button class="small" id="dPrev" aria-label="Previous effect">◀</button><h2 id="dTitle">Effect</h2><button class="small" id="dNext" aria-label="Next effect">▶</button><button class="small" id="dClose">Close</button></div>
+  <div class="ohead"><button class="small" id="dPrev" aria-label="Previous effect">◀</button><h2 id="dTitle">Effect</h2><button class="small" id="dNext" aria-label="Next effect">▶</button><button id="dLearn" style="display:none">Learn</button><button class="small" id="dClose">Close</button></div>
+  <div id="dStatus"></div>
   <div class="obody"><div class="dgrid"><div class="dleft" id="dLeft"></div><div id="dRight"></div></div></div>
 </div>
 
@@ -259,7 +266,7 @@ function log(dir, d) {
   const txt = d.length > 32 ? hex(d.slice(0, 32)) + " … (" + d.length + " bytes)" : hex(d);
   el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 10000);
 }
-function status(t, err) { const s = $("status"); s.textContent = t || ""; s.className = err ? "err" : ""; }
+function status(t, err) { ["status", "dStatus"].forEach(id => { const s = $(id); if (s) { s.textContent = t || ""; s.className = err ? "err" : ""; } }); }
 
 // ---------- dialog ----------
 function ask(text, buttons) {
@@ -645,8 +652,8 @@ function drawDetail() {
   const pos = document.createElement("div"); pos.className = "dpos"; pos.textContent = (CATS[cat] || "") + " · position " + (slot + 1) + " of " + n;
   L.append(icon, nm, pos);
   if (fx.id !== 0) {
-    const t = document.createElement("button"); t.className = fx.on ? "on" : ""; t.textContent = fx.on ? "ON" : "OFF";
-    t.onclick = () => toggleFx(slot);
+    const t = document.createElement("button"); t.className = "dtoggle" + (fx.on ? " on" : "") + (findMap(slot, -1, fx.id) ? " mapped" : ""); t.textContent = fx.on ? "ON" : "OFF";
+    t.onclick = () => { if (learning) { setTarget(slot, -1, t); return; } toggleFx(slot); };
     const so = document.createElement("button"); so.className = solo && solo.slot === slot ? "warn" : ""; so.textContent = solo && solo.slot === slot ? "Solo (tap to end)" : "Solo";
     so.onclick = () => soloFx(slot);
     L.append(t, so);
@@ -657,7 +664,7 @@ function drawDetail() {
   const R = $("dRight"); R.innerHTML = "";
   if (inf) inf[1].forEach((pm, pi) => {
     if (pi >= fx.params.length) return;
-    const row = document.createElement("div"); row.className = "drow"; row.dataset.pi = pi;
+    const row = document.createElement("div"); row.className = "drow" + (findMap(slot, pi, fx.id) ? " mapped" : ""); row.dataset.pi = pi;
     const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
     const minus = document.createElement("button"); minus.textContent = "−"; minus.setAttribute("aria-label", "Decrease " + pm[0]);
     const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
@@ -668,7 +675,8 @@ function drawDetail() {
       fx.params[pi] = v; sl.value = v; vl.textContent = valText(pm, v);
       setParam(slot, pi + 2, v, now); feedback(slot, pi, v); if (!edited) setEdited();
     };
-    sl.oninput = () => apply(+sl.value);
+    sl.addEventListener("pointerdown", e => { if (learning) { e.preventDefault(); setTarget(slot, pi, sl); } });
+    sl.oninput = () => { if (learning) { sl.value = fx.params[pi]; setTarget(slot, pi, sl); return; } apply(+sl.value); };
     minus.onclick = () => apply(fx.params[pi] - 1, true);
     plus.onclick = () => apply(fx.params[pi] + 1, true);
     row.append(pn, minus, sl, plus, vl); R.appendChild(row);
@@ -1168,21 +1176,21 @@ function pickCtl() {
     midi.outputs.forEach(p => { if (!ctlOut && p.name === ctlCfg.name && p.state !== "disconnected") ctlOut = p; });
   }
   if (ctlIn) ctlIn.onmidimessage = onCtl;
-  $("learn").style.display = ctlCfg.name ? "" : "none";
+  $("learn").style.display = $("dLearn").style.display = ctlCfg.name ? "" : "none";
   if (!ctlCfg.name && learning) setLearning(false);
 }
 function setLearning(on) {
   learning = on; target = null;
   document.body.classList.toggle("learning", on);
-  $("learn").className = on ? "warn" : "";
-  $("learn").textContent = on ? "Done" : "Learn";
-  document.querySelectorAll("#slots .target").forEach(x => x.classList.remove("target"));
+  $("learn").className = $("dLearn").className = on ? "warn" : "";
+  $("learn").textContent = $("dLearn").textContent = on ? "Done" : "Learn";
+  document.querySelectorAll(".target").forEach(x => x.classList.remove("target"));
   status(on ? (ctlIn ? "Learn: tap a slider or ON/OFF, then turn or press a control." : "Controller not connected.") : "");
 }
 function setTarget(slot, pi, el) {
   const fx = patch && patch.effects[slot]; if (!fx) return;
   target = { slot, pi, fx: fx.id };
-  document.querySelectorAll("#slots .target").forEach(x => x.classList.remove("target"));
+  document.querySelectorAll(".target").forEach(x => x.classList.remove("target"));
   el.classList.add("target");
   const inf = fxInfo(fx.id);
   status("Learn: now turn or press a control for " + (inf ? inf[0] : "effect") + " – " + (pi < 0 ? "ON/OFF" : (inf && inf[1][pi] ? inf[1][pi][0] : "parameter " + (pi + 1))) + ".");
@@ -1191,7 +1199,7 @@ function setTarget(slot, pi, el) {
     const b = document.createElement("button"); b.className = "small"; b.id = "unassign"; b.style.marginLeft = "10px";
     b.textContent = "Unassign (CC " + m.cc + ")";
     b.onclick = () => { maps.splice(maps.indexOf(m), 1); saveCtl(); target = null; render(); drawMaps(); status("Assignment removed. Tap the next slider, or Done."); };
-    $("status").appendChild(b);
+    $(detailSlot !== null ? "dStatus" : "status").appendChild(b);
   }
 }
 function onCtl(ev) {
@@ -1265,7 +1273,7 @@ $("ctlFb").onchange = () => { ctlCfg.fb = $("ctlFb").checked; saveCtl(); feedbac
 $("ctlMode").value = ctlCfg.mode;
 $("ctlMode").onchange = () => { ctlCfg.mode = $("ctlMode").value; saveCtl(); drawMaps(); render(); };
 $("mapClear").onclick = async () => { if (maps.length && await confirmIt("Remove all " + maps.length + " controller assignments?", "Remove")) { maps = []; saveCtl(); drawMaps(); render(); } };
-$("learn").onclick = () => setLearning(!learning);
+$("learn").onclick = $("dLearn").onclick = () => setLearning(!learning);
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
