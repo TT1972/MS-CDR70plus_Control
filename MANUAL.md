@@ -46,6 +46,7 @@ Each effect of the chain is shown as a card, in the order of the chain.
 - **Sliders** set the parameters. Names and values are shown as on the pedal (note values such as 1/4, 1/8T = triplet, 1/4. = dotted).
 - **Turquoise frame:** the effect currently shown on the pedal's display. Tap a card (not a button) to show that effect on the pedal. Selecting an effect on the pedal moves the frame as well. When you switch patches, effect 1 is selected.
 - Changes made on the pedal itself (knobs, switches) appear on the page automatically.
+- Kick FLNG, Exciter and LoopRoll have their own **ON/OFF** parameter (LATCH/UnLATCH). With UnLATCH the pedal starts these effects switched off when the patch is loaded, so the page shows them as OFF too. Tap ON to switch them on.
 
 ### Detail view
 Tap the **effect name** on a card (or ⋯ → **Details**) to open the detail view of that effect:

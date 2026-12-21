@@ -456,6 +456,12 @@ function takePatch(d) {
   rawPatch = e.slice(0, Math.min(ptcfLen || len, len));
   patch = parsePatch(rawPatch);
   if (patch && !edited) names[curSlot()] = patch.name;   // edits are not stored yet
+  // effects with an "ON/OFF" parameter set to UnLATCH (Kick FLNG, Exciter, LoopRoll) start switched off on the pedal
+  if (patch) patch.effects.forEach(fx => {
+    const inf = fxInfo(fx.id); if (!inf) return;
+    const pi = inf[1].findIndex(pm => pm[0] === "ON/OFF");
+    if (pi >= 0 && inf[1][pi][3][fx.params[pi]] === "UnLATCH") fx.on = false;
+  });
   if (patch && firstFx) {
     firstFx = false;
     if (patch.sel !== 0 && patch.effects.length) { patch.sel = 0; zoom([0x64, 0x20, 0x00, 0x64, 0x01, 0, 0, 0, 0, 0]); }
