@@ -911,7 +911,7 @@ function pickEffect(title, curId, done) {
 $("rename").onclick = async () => {
   const nm = $("newName").value.trim();
   if (!nm) return;
-  if (await editChain(zp => { zp.name = nm; })) { status("Renamed to \"" + nm + "\". Tap Store to keep it."); $("newName").value = ""; }
+  if (await editChain(zp => { zp.name = nm; })) { status("Renamed to \"" + nm + "\". Tap Store to keep it."); $("newName").value = patch ? patch.name : nm; }
 };
 $("newPatch").onclick = async () => {
   if (!rawPatch) return;
@@ -1067,7 +1067,7 @@ async function restoreSet(items) {
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]); edited = false; await sleep(250); await requestPatch();
 }
 const showTrace = () => { let l = []; try { l = JSON.parse(localStorage.getItem(TRACEKEY) || "[]"); } catch (e) {} $("trace").textContent = l.join("\n") || "(empty)"; return l.join("\n"); };
-$("menu").onclick = () => { openItem = null; drawLib(); drawMaps(); showTrace(); open("ovLib"); };
+$("menu").onclick = () => { $("newName").value = patch ? patch.name : ""; openItem = null; drawLib(); drawMaps(); showTrace(); open("ovLib"); };
 $("logCopy").onclick = () => copy("MS-70CDR+ Control MIDI log (newest first, full bytes)\n" + fullLog.join("\n"), "MIDI log");
 $("traceCopy").onclick = () => copy(showTrace(), "Trace");
 $("traceClear").onclick = () => { try { localStorage.removeItem(TRACEKEY); } catch (e) {} showTrace(); };
