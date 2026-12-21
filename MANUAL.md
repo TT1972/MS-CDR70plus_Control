@@ -31,6 +31,7 @@ Page: https://tt1972.github.io/MS-CDR70plus_Control/
 | **Bypass** | Turns all active effects off; tap again to turn exactly those effects back on |
 | **Store** | Stores the current chain into a slot of your choice |
 | **Learn** | Only shown when a MIDI controller is chosen: assign controller knobs to sliders (see chapter 8) |
+| **Live** | Opens the **performance mode** with setlists (see chapter 9) |
 | ☰ | Opens the **library** and tools |
 
 Below the bar, a status line shows progress and messages.
@@ -150,7 +151,28 @@ Options in ☰ → MIDI controller:
 
 Changes by the controller are like changes on the screen: they are played on the pedal and only stored with **Store**.
 
-## 9. Troubleshooting
+## 9. Performance mode (setlists)
+
+For playing live: step through a list of patches with big buttons or by MIDI.
+
+**Setlists** – tap **Live** in the top bar.
+1. Choose a setlist or create one with **New**; rename it with the name field and **Rename**.
+2. Tap patches in the grid to append them. The same patch can appear several times. Reorder with ↑ ↓, remove with ✕.
+3. Optional: **Program Change from another device** – choose the input (e.g. your synthesizer), the channel and the mode:
+   - *Every Program Change = next patch*: any Program Change goes one step forward.
+   - *Program number = position in the setlist*: program 1 selects the first entry, program 2 the second, and so on.
+   Program Changes from the pedal itself are ignored.
+4. **Save setlists file…** / **Copy setlists as text** export all setlists; import them with ☰ → Open file… or pasted text.
+5. Tap **Start ▶**.
+
+**Performance view**
+- Large **◀ ▶** buttons on both sides switch to the previous or next patch of the setlist. The centre shows the patch name, the position and the next patch, and compact effect cards.
+- Sliders and ON/OFF work as usual, but nothing is stored: switching on discards the changes without asking (keep Auto Save off on the pedal).
+- With a MIDI controller chosen (chapter 8), **Learn** at the top lets you assign a button (CC) or key (note) to ◀ or ▶: tap Learn, tap the arrow, press the control.
+- The screen stays on while the performance view is open (where the browser supports this).
+- **Exit** returns to the normal view.
+
+## 10. Troubleshooting
 
 | Problem | What to do |
 |---|---|
@@ -164,6 +186,6 @@ The **Session trace** (☰, bottom) records connects and app switches and surviv
 
 ---
 
-## 10. Credits
+## 11. Credits
 
 Protocol, effect table and patch handling are based on [zoom-explorer](https://github.com/thammer/zoom-explorer) by Thomas Hammer (MIT License).

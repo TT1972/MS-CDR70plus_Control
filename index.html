@@ -109,6 +109,24 @@
   .drow .pval { font-size:16px; }
   .drow input[type=range] { height:48px; }
   .drow button { padding:0; font-size:20px; }
+  #ovSet .slotlist .maprow span { font-variant-numeric:tabular-nums; }
+  #setAdd .pcell { min-height:48px; }
+  #perfBody { flex:1; display:grid; grid-template-columns:140px minmax(0,1fr) 140px; gap:12px; padding:12px; overflow:hidden; }
+  .pbig { height:100%; min-height:200px; font-size:48px; border-radius:18px; }
+  #pCenter { overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  #pName { font-size:34px; font-weight:700; line-height:1.15; }
+  #pInfo { color:var(--dim); font-size:16px; }
+  #pNext { color:var(--dim); font-size:16px; margin-bottom:8px; }
+  #pNext b { color:var(--fg); }
+  #pFx { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px,1fr)); gap:10px; }
+  #pFx .slot { padding:8px 10px; }
+  #pFx .param { grid-template-columns:60px minmax(0,1fr) 54px; }
+  #pStatus { padding:4px 14px; color:var(--dim); font-size:13px; }
+  #pStatus:empty { display:none; }
+  #pStatus.err { color:var(--err); }
+  body.learning #perfBody .pbig { outline:2px dashed var(--warn); outline-offset:2px; }
+  .pbig.mapped { box-shadow:inset 0 -5px 0 var(--acc); }
+  @media (max-width:700px) { #perfBody { grid-template-columns:80px minmax(0,1fr) 80px; } }
   #log { white-space:pre-wrap; font:11px ui-monospace, Menlo, monospace; max-height:260px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; color:var(--dim); }
 
   /* dialog */
@@ -129,6 +147,7 @@
   <button id="next" aria-label="Next patch">▶</button>
   <button id="bypass">Bypass</button>
   <button id="store" title="Store edits in this patch slot">Store</button>
+  <button id="perfBtn" title="Performance mode with setlists">Live</button>
   <button id="learn" title="Assign controller knobs to sliders" style="display:none">Learn</button>
   <button id="menu" aria-label="Library and settings">☰</button>
 </div>
@@ -155,6 +174,58 @@
 <div id="ovFx" class="overlay">
   <div class="ohead"><h2 id="fxTitle">Choose effect</h2><button class="small close">Close</button></div>
   <div class="obody"><div id="cats"></div><div id="fxgrid"></div></div>
+</div>
+
+<!-- setlists -->
+<div id="ovSet" class="overlay">
+  <div class="ohead"><h2>Performance mode</h2><button id="perfStart" class="on">Start ▶</button><button class="small close">Close</button></div>
+  <div class="obody">
+    <section>
+      <h3>Setlist</h3>
+      <div class="row">
+        <select id="setSel"></select>
+        <button class="small" id="setNew">New</button>
+        <button class="small danger" id="setDel">Delete</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="setName" maxlength="40" placeholder="Setlist name" autocomplete="off">
+        <button class="small" id="setRename">Rename</button>
+      </div>
+    </section>
+    <section>
+      <h3>Order</h3>
+      <div id="setItems" class="slotlist"></div>
+    </section>
+    <section>
+      <h3>Add a patch (tap to append; the same patch can be added several times)</h3>
+      <div id="setAdd" class="grid"></div>
+    </section>
+    <section>
+      <h3>Program Change from another device</h3>
+      <div class="row">
+        <select id="pcSel"><option value="">Off</option></select>
+        <select id="pcCh"><option value="-1">Any channel</option></select>
+        <select id="pcMode"><option value="next">Every Program Change = next patch</option><option value="num">Program number = position in the setlist</option></select>
+      </div>
+      <p class="note">Program Changes from the pedal itself are ignored. "Program number" counts from 1 as most devices display it: program 1 = first patch of the setlist.</p>
+    </section>
+    <section>
+      <h3>Files</h3>
+      <div class="row"><button class="small" id="setSave">Save setlists file…</button><button class="small" id="setCopy">Copy setlists as text</button></div>
+      <p class="note">Import a setlists file with ☰ → Open file… or by pasting its text there.</p>
+    </section>
+  </div>
+</div>
+
+<!-- performance view -->
+<div id="ovPerf" class="overlay">
+  <div class="ohead"><button class="small" id="perfExit">Exit</button><h2 id="pTitle">Setlist</h2><button id="pLearn" style="display:none">Learn</button></div>
+  <div id="pStatus"></div>
+  <div id="perfBody">
+    <button id="pPrev" class="pbig" aria-label="Previous patch">◀</button>
+    <div id="pCenter"><div id="pName">–</div><div id="pInfo"></div><div id="pNext"></div><div id="pFx"></div></div>
+    <button id="pNextBtn" class="pbig" aria-label="Next patch">▶</button>
+  </div>
 </div>
 
 <!-- effect detail -->
@@ -249,6 +320,7 @@ let firstFx = false;      // after a patch change, show effect 1
 let bypassed = null;       // null, or array of slots that were on before bypass
 let solo = null;           // null, or { slot, prev: [on states before solo] }
 let detailSlot = null;     // effect shown in the detail view
+let perfOn = false;        // performance view open
 const waiters = [];
 const timers = {};
 
@@ -265,7 +337,7 @@ function log(dir, d) {
   const txt = d.length > 32 ? hex(d.slice(0, 32)) + " … (" + d.length + " bytes)" : hex(d);
   el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 10000);
 }
-function status(t, err) { ["status", "dStatus"].forEach(id => { const s = $(id); if (s) { s.textContent = t || ""; s.className = err ? "err" : ""; } }); }
+function status(t, err) { ["status", "dStatus", "pStatus"].forEach(id => { const s = $(id); if (s) { s.textContent = t || ""; s.className = err ? "err" : ""; } }); }
 
 // ---------- dialog ----------
 function ask(text, buttons) {
@@ -571,6 +643,7 @@ function render() {
   }
   feedbackAll();
   if (detailSlot !== null) drawDetail();
+  if (perfOn) perfDraw();
 }
 
 // drag and drop by the grip
@@ -621,9 +694,9 @@ function setParam(slot, pn, v, now) {
   timers[key] = setTimeout(() => { timers[key] = null; const f = timers[key + "p"]; timers[key + "p"] = null; if (f) f(); }, 33);
 }
 
-async function selectPatch(n) {
+async function selectPatch(n, force) {
   if (devId === null) return;
-  if (edited && !(await confirmIt("This patch has unsaved edits. Switch anyway? The edits will be lost.", "Switch"))) return;
+  if (edited && !force && !(await confirmIt("This patch has unsaved edits. Switch anyway? The edits will be lost.", "Switch"))) return;
   n = (n + numPatches) % numPatches;
   bank = Math.floor(n / perBank); program = n % perBank;
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]);
@@ -1131,6 +1204,7 @@ function importText(t) {
   try {
     if (t.startsWith("MS70CDRP-PATCH:")) { importBytes(unb64(t.slice(15)), "text"); status("Patch imported."); return; }
     const j = JSON.parse(t);
+    if (j && j.format === "ms70cdrp-setlists" && Array.isArray(j.setlists)) { importSetlists(j.setlists); return; }
     if (j && j.format === "ms70cdrp-library" && Array.isArray(j.patches)) {
       const l = loadLib(); let n = 0;
       j.patches.forEach(p => { if (p && typeof p.data === "string" && typeof p.name === "string") { const e = { name: p.name, data: p.data, saved: String(p.saved || ""), note: String(p.note || "") }; if (typeof p.set === "string") e.set = p.set; if (!l.some(x => x.data === e.data && x.set === e.set)) { l.push(e); n++; } } });
@@ -1168,7 +1242,8 @@ function findMap(slot, pi, fxId) {
 }
 function pickCtl() {
   if (ctlIn) ctlIn.onmidimessage = null;
-  ctlIn = null; ctlOut = null;
+  if (pcIn) pcIn.onmidimessage = null;
+  ctlIn = null; ctlOut = null; pcIn = null;
   const sel = $("ctlSel"), found = [];
   if (midi) midi.inputs.forEach(p => { if (!isPedalPort(p) && p.state !== "disconnected") found.push(p.name); });
   sel.innerHTML = '<option value="">None</option>';
@@ -1179,15 +1254,17 @@ function pickCtl() {
     midi.inputs.forEach(p => { if (!ctlIn && p.name === ctlCfg.name && p.state !== "disconnected") ctlIn = p; });
     midi.outputs.forEach(p => { if (!ctlOut && p.name === ctlCfg.name && p.state !== "disconnected") ctlOut = p; });
   }
-  if (ctlIn) ctlIn.onmidimessage = onCtl;
-  $("learn").style.display = $("dLearn").style.display = ctlCfg.name ? "" : "none";
+  if (midi && pcCfg.name) midi.inputs.forEach(p => { if (!pcIn && p.name === pcCfg.name && p.state !== "disconnected" && !isPedalPort(p)) pcIn = p; });
+  [ctlIn, pcIn].forEach(p => { if (p) p.onmidimessage = ev => { if (p === ctlIn) onCtl(ev); if (p === pcIn) onPC(ev); }; });
+  drawPcPorts(found);
+  $("learn").style.display = $("dLearn").style.display = $("pLearn").style.display = ctlCfg.name ? "" : "none";
   if (!ctlCfg.name && learning) setLearning(false);
 }
 function setLearning(on) {
   learning = on; target = null;
   document.body.classList.toggle("learning", on);
-  $("learn").className = $("dLearn").className = on ? "warn" : "";
-  $("learn").textContent = $("dLearn").textContent = on ? "Done" : "Learn";
+  $("learn").className = $("dLearn").className = $("pLearn").className = on ? "warn" : "";
+  $("learn").textContent = $("dLearn").textContent = $("pLearn").textContent = on ? "Done" : "Learn";
   document.querySelectorAll(".target").forEach(x => x.classList.remove("target"));
   status(on ? (ctlIn ? "Learn: tap a slider or ON/OFF, then turn or press a control." : "Controller not connected.") : "");
 }
@@ -1203,16 +1280,26 @@ function setTarget(slot, pi, el) {
     const b = document.createElement("button"); b.className = "small"; b.id = "unassign"; b.style.marginLeft = "10px";
     b.textContent = "Unassign (CC " + m.cc + ")";
     b.onclick = () => { maps.splice(maps.indexOf(m), 1); saveCtl(); target = null; render(); drawMaps(); status("Assignment removed. Tap the next slider, or Done."); };
-    $(detailSlot !== null ? "dStatus" : "status").appendChild(b);
+    $(perfOn ? "pStatus" : detailSlot !== null ? "dStatus" : "status").appendChild(b);
   }
 }
 function onCtl(ev) {
   const d = ev.data;
-  if (!active || (d[0] & 0xF0) !== 0xB0 || d.length < 3) return;   // only control changes
+  if (!active || d.length < 3) return;
+  const isNote = (d[0] & 0xF0) === 0x90 && d[2] > 0;
+  if ((d[0] & 0xF0) !== 0xB0 && !isNote) return;   // only control changes and note-ons
   const ch = d[0] & 0x0F, cc = d[1], val = d[2];
   if (learning) {
     if (!target) return;
-    maps = maps.filter(m => !(m.ch === ch && m.cc === cc) && !(m.pi === target.pi && (ctlCfg.mode === "fx" ? m.fx === target.fx : m.slot === target.slot)));
+    if (target.special) {
+      maps = maps.filter(m => !(m.ch === ch && m.cc === cc && !!m.note === isNote) && m.special !== target.special);
+      maps.push({ ch, cc, note: isNote, special: target.special });
+      saveCtl(); target = null; drawMaps(); perfDraw();
+      status("Assigned " + (isNote ? "note " : "CC ") + cc + " (channel " + (ch + 1) + "). Tap the other arrow, or Done.");
+      return;
+    }
+    if (isNote) return;
+    maps = maps.filter(m => !(m.ch === ch && m.cc === cc && !m.note) && !(m.pi === target.pi && (ctlCfg.mode === "fx" ? m.fx === target.fx : m.slot === target.slot)));
     maps.push({ ch, cc, slot: target.slot, pi: target.pi, fx: target.fx });
     saveCtl();
     const t = target; target = null;
@@ -1222,7 +1309,9 @@ function onCtl(ev) {
     if (el) el.classList.add("mapped");
     return;
   }
-  const m = maps.find(x => x.ch === ch && x.cc === cc); if (!m) return;
+  const m = maps.find(x => x.ch === ch && x.cc === cc && !!x.note === isNote); if (!m) return;
+  if (m.special) { if (perfOn && (isNote || val >= 64)) perfGo(perfIdx + (m.special === "next" ? 1 : -1)); return; }
+  if (isNote) return;
   const slot = mapSlot(m); if (slot < 0) return;
   const fx = patch.effects[slot]; if (!fx || fx.id === 0) return;
   if (m.pi < 0) {
@@ -1263,6 +1352,12 @@ function drawMaps() {
   if (!maps.length) { box.innerHTML = '<p class="note">No assignments yet.</p>'; return; }
   maps.forEach((m, i) => {
     const r = document.createElement("div"); r.className = "maprow";
+    if (m.special) {
+      const sp2 = document.createElement("span"); sp2.textContent = (m.note ? "Note " : "CC ") + m.cc + " / ch " + (m.ch + 1) + " → performance mode: " + (m.special === "next" ? "next patch" : "previous patch");
+      const del2 = document.createElement("button"); del2.className = "small"; del2.textContent = "Remove";
+      del2.onclick = () => { maps.splice(i, 1); saveCtl(); drawMaps(); perfDraw(); };
+      r.append(sp2, del2); box.appendChild(r); return;
+    }
     const inf = fxInfo(m.fx), what = m.pi < 0 ? "ON/OFF" : (inf && inf[1][m.pi] ? inf[1][m.pi][0] : "parameter " + (m.pi + 1));
     const sp = document.createElement("span");
     sp.textContent = "CC " + m.cc + " / ch " + (m.ch + 1) + " → " + (ctlCfg.mode === "fx" ? (inf ? inf[0] : "effect") : "effect " + (m.slot + 1) + " (" + (inf ? inf[0] : "?") + ")") + ": " + what;
@@ -1277,7 +1372,179 @@ $("ctlFb").onchange = () => { ctlCfg.fb = $("ctlFb").checked; saveCtl(); feedbac
 $("ctlMode").value = ctlCfg.mode;
 $("ctlMode").onchange = () => { ctlCfg.mode = $("ctlMode").value; saveCtl(); drawMaps(); render(); };
 $("mapClear").onclick = async () => { if (maps.length && await confirmIt("Remove all " + maps.length + " controller assignments?", "Remove")) { maps = []; saveCtl(); drawMaps(); render(); } };
-$("learn").onclick = $("dLearn").onclick = () => setLearning(!learning);
+$("learn").onclick = $("dLearn").onclick = $("pLearn").onclick = () => setLearning(!learning);
+
+// ---------- setlists and performance mode ----------
+const SETKEY = "ms70cdrp.setlists.v1", PCKEY = "ms70cdrp.pc.v1";
+let setlists = [], curSet = 0, perfIdx = -1, pcIn = null, lastPC = 0, wakeLock = null;
+let pcCfg = { name: "", ch: -1, mode: "next" };
+try { setlists = JSON.parse(localStorage.getItem(SETKEY) || "[]"); } catch (e) { setlists = []; }
+try { Object.assign(pcCfg, JSON.parse(localStorage.getItem(PCKEY) || "{}")); } catch (e) { /* ignore */ }
+if (!Array.isArray(setlists) || !setlists.length) setlists = [{ name: "Setlist 1", items: [] }];
+const saveSets = () => { try { localStorage.setItem(SETKEY, JSON.stringify(setlists)); localStorage.setItem(PCKEY, JSON.stringify(pcCfg)); } catch (e) { status("Could not save the setlists on this device.", true); } };
+const curList = () => setlists[curSet] || setlists[0];
+const slotLabel = n => String(n + 1).padStart(2, "0") + " " + (names[n] || "…");
+
+function drawSets() {
+  if (curSet >= setlists.length) curSet = 0;
+  const sel = $("setSel"); sel.innerHTML = "";
+  setlists.forEach((l, i) => { const o = document.createElement("option"); o.value = i; o.textContent = l.name + " (" + l.items.length + ")"; sel.appendChild(o); });
+  sel.value = curSet;
+  $("setName").value = curList().name;
+  const box = $("setItems"); box.innerHTML = "";
+  const items = curList().items;
+  if (!items.length) box.innerHTML = '<p class="note">Empty. Tap patches below to add them.</p>';
+  items.forEach((n, i) => {
+    const r = document.createElement("div"); r.className = "maprow";
+    const sp = document.createElement("span"); sp.textContent = (i + 1) + ".  " + slotLabel(n);
+    const up = document.createElement("button"); up.className = "small"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", "Move up");
+    const dn = document.createElement("button"); dn.className = "small"; dn.textContent = "↓"; dn.disabled = i === items.length - 1; dn.setAttribute("aria-label", "Move down");
+    const del = document.createElement("button"); del.className = "small danger"; del.textContent = "✕"; del.setAttribute("aria-label", "Remove");
+    up.onclick = () => { items.splice(i - 1, 0, items.splice(i, 1)[0]); saveSets(); drawSets(); };
+    dn.onclick = () => { items.splice(i + 1, 0, items.splice(i, 1)[0]); saveSets(); drawSets(); };
+    del.onclick = () => { items.splice(i, 1); saveSets(); drawSets(); };
+    r.append(sp, up, dn, del); box.appendChild(r);
+  });
+  const g = $("setAdd"); g.innerHTML = "";
+  for (let i = 0; i < numPatches; i++) {
+    const b = document.createElement("button"); b.className = "pcell";
+    const nn = document.createElement("span"); nn.className = "n"; nn.textContent = String(i + 1).padStart(2, "0");
+    const t = document.createElement("span"); t.className = "t"; t.textContent = names[i] || "…";
+    b.append(nn, t);
+    b.onclick = () => { items.push(i); saveSets(); drawSets(); };
+    g.appendChild(b);
+  }
+  $("pcCh").value = pcCfg.ch; $("pcMode").value = pcCfg.mode;
+}
+function drawPcPorts(found) {
+  const sel = $("pcSel"); sel.innerHTML = '<option value="">Off</option>';
+  const all = found.slice(); if (pcCfg.name && all.indexOf(pcCfg.name) < 0) all.push(pcCfg.name);
+  all.forEach(n => { const o = document.createElement("option"); o.value = n; o.textContent = n + (found.indexOf(n) < 0 ? " (not connected)" : ""); sel.appendChild(o); });
+  sel.value = pcCfg.name;
+}
+for (let c = 0; c < 16; c++) { const o = document.createElement("option"); o.value = c; o.textContent = "Channel " + (c + 1); $("pcCh").appendChild(o); }
+$("pcSel").onchange = () => { pcCfg.name = $("pcSel").value; saveSets(); pickCtl(); };
+$("pcCh").onchange = () => { pcCfg.ch = +$("pcCh").value; saveSets(); };
+$("pcMode").onchange = () => { pcCfg.mode = $("pcMode").value; saveSets(); };
+$("setSel").onchange = () => { curSet = +$("setSel").value; drawSets(); };
+$("setNew").onclick = () => { setlists.push({ name: "Setlist " + (setlists.length + 1), items: [] }); curSet = setlists.length - 1; saveSets(); drawSets(); };
+$("setRename").onclick = () => { const n = $("setName").value.trim(); if (n) { curList().name = n; saveSets(); drawSets(); } };
+$("setDel").onclick = async () => {
+  if (!(await confirmIt("Delete the setlist \"" + curList().name + "\"?", "Delete"))) return;
+  setlists.splice(curSet, 1); if (!setlists.length) setlists.push({ name: "Setlist 1", items: [] });
+  curSet = 0; saveSets(); drawSets();
+};
+const setsJson = () => JSON.stringify({ format: "ms70cdrp-setlists", version: 1, setlists }, null, 1);
+$("setSave").onclick = () => downloadBytes(new TextEncoder().encode(setsJson()), "MS-70CDR+ setlists.json", "application/json");
+$("setCopy").onclick = () => copy(setsJson(), "Setlists");
+function importSetlists(arr) {
+  let n = 0;
+  arr.forEach(l => {
+    if (!l || typeof l.name !== "string" || !Array.isArray(l.items)) return;
+    const items = l.items.filter(x => Number.isInteger(x) && x >= 0 && x < 1000);
+    let name = l.name, k = 2; while (setlists.some(x => x.name === name)) name = l.name + " (" + k++ + ")";
+    setlists.push({ name, items }); n++;
+  });
+  if (setlists.length > 1 && !setlists[0].items.length && setlists[0].name === "Setlist 1") setlists.shift();
+  saveSets(); status(n + " setlist" + (n === 1 ? "" : "s") + " imported.");
+}
+$("perfBtn").onclick = () => { drawSets(); open("ovSet"); loadNamesForSets(); };
+async function loadNamesForSets() {
+  if (devId === null) return;
+  for (let i = 0; i < numPatches; i++) {
+    if (names[i] || loadingNames || !$("ovSet").classList.contains("open")) continue;
+    const p = await downloadSlot(i); if (p) { names[i] = patchName(p); slotRaw[i] = p; }
+    if (i % 5 === 4) drawSets();
+  }
+  drawSets();
+}
+
+async function requestWake() {
+  try { if (navigator.wakeLock && !document.hidden) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { wakeLock = null; }
+}
+$("perfStart").onclick = async () => {
+  if (!curList().items.length) { await info("Add at least one patch to the setlist first."); return; }
+  if (devId === null) { await info("The pedal is not connected."); return; }
+  $("ovSet").classList.remove("open");
+  perfOn = true; perfIdx = -1; open("ovPerf"); requestWake();
+  perfGo(0);
+};
+$("perfExit").onclick = () => {
+  perfOn = false; if (learning) setLearning(false);
+  $("ovPerf").classList.remove("open");
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  render();
+};
+async function perfGo(i) {
+  const items = curList().items;
+  if (!perfOn || i < 0 || i >= items.length || i === perfIdx) return;
+  perfIdx = i; perfDraw();
+  if (items[i] !== curSlot() || !patch) await selectPatch(items[i], true);
+}
+function perfMark(el, kind) {
+  el.classList.toggle("mapped", maps.some(m => m.special === kind));
+}
+function perfDraw() {
+  if (!perfOn) return;
+  const items = curList().items, i = perfIdx, slot = items[i];
+  $("pTitle").textContent = curList().name + " · " + (i + 1) + " / " + items.length;
+  $("pPrev").disabled = i <= 0; $("pNextBtn").disabled = i >= items.length - 1;
+  perfMark($("pPrev"), "prev"); perfMark($("pNextBtn"), "next");
+  const loaded = patch && slot === curSlot();
+  $("pName").textContent = loaded ? patch.name : (names[slot] || "…");
+  $("pInfo").textContent = "Slot " + (slot + 1) + " · patch " + (i + 1) + " of " + items.length;
+  const nx = $("pNext"); nx.innerHTML = "";
+  if (i < items.length - 1) { nx.append("Next: "); const b = document.createElement("b"); b.textContent = slotLabel(items[i + 1]); nx.appendChild(b); }
+  else nx.textContent = "End of setlist";
+  const box = $("pFx"); box.innerHTML = "";
+  if (!loaded) return;
+  patch.effects.forEach((fx, s) => {
+    if (fx.id === 0) return;
+    const inf = fxInfo(fx.id);
+    const card = document.createElement("div"); card.className = "slot" + (fx.on ? "" : " off");
+    const head = document.createElement("div"); head.className = "slothead";
+    const nm = document.createElement("span"); nm.className = "fxname"; nm.textContent = inf ? inf[0] : "Effect " + fx.id.toString(16);
+    const t = document.createElement("button"); t.className = "toggle small" + (fx.on ? " on" : ""); t.textContent = fx.on ? "ON" : "OFF";
+    t.onclick = () => toggleFx(s);
+    head.append(nm, t); card.appendChild(head);
+    if (inf) inf[1].forEach((pm, pi) => {
+      if (pi >= fx.params.length) return;
+      const row = document.createElement("div"); row.className = "param";
+      const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
+      const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
+      const vl = document.createElement("span"); vl.className = "pval"; vl.textContent = valText(pm, fx.params[pi]);
+      sl.oninput = () => { const v = +sl.value; fx.params[pi] = v; vl.textContent = valText(pm, v); setParam(s, pi + 2, v); feedback(s, pi, v); if (!edited) setEdited(); };
+      row.append(pn, sl, vl); card.appendChild(row);
+    });
+    box.appendChild(card);
+  });
+}
+function perfArrow(kind, el) {
+  if (learning) {
+    target = { special: kind };
+    document.querySelectorAll(".target").forEach(x => x.classList.remove("target"));
+    el.classList.add("target");
+    status("Learn: now press a button or key on the controller for " + (kind === "next" ? "next" : "previous") + " patch.");
+    const m = maps.find(x => x.special === kind);
+    if (m) {
+      const b = document.createElement("button"); b.className = "small"; b.id = "unassign"; b.style.marginLeft = "10px";
+      b.textContent = "Unassign (" + (m.note ? "note " : "CC ") + m.cc + ")";
+      b.onclick = () => { maps.splice(maps.indexOf(m), 1); saveCtl(); target = null; drawMaps(); perfDraw(); status("Assignment removed."); };
+      $("pStatus").appendChild(b);
+    }
+    return;
+  }
+  perfGo(perfIdx + (kind === "next" ? 1 : -1));
+}
+$("pPrev").onclick = () => perfArrow("prev", $("pPrev"));
+$("pNextBtn").onclick = () => perfArrow("next", $("pNextBtn"));
+function onPC(ev) {
+  const d = ev.data;
+  if (!active || !perfOn || (d[0] & 0xF0) !== 0xC0 || d.length < 2) return;
+  if (pcCfg.ch >= 0 && (d[0] & 0x0F) !== pcCfg.ch) return;
+  const now = Date.now(); if (now - lastPC < 150) return; lastPC = now;
+  perfGo(pcCfg.mode === "num" ? d[1] : perfIdx + 1);
+}
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -1285,12 +1552,14 @@ document.addEventListener("visibilitychange", () => {
     trace("hidden");
     if (inp) inp.onmidimessage = null;
     if (ctlIn) ctlIn.onmidimessage = null;
+    if (pcIn) pcIn.onmidimessage = null;
     waiters.splice(0).forEach(w => { clearTimeout(w.t); w.resolve(null); });
     Object.keys(timers).forEach(k => { if (timers[k] && typeof timers[k] === "number") clearTimeout(timers[k]); timers[k] = null; });
   } else {
     trace("visible");
     setTimeout(() => {
       active = true; trace("reconnecting");
+      if (perfOn) requestWake();
       if (midi) pickPorts(); else connect();
     }, 600);
   }
