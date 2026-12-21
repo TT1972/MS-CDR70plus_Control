@@ -88,6 +88,22 @@
   body.learning #slots .target { outline:3px solid var(--warn) !important; }
   .maprow { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .maprow span { flex:1; }
+  .solo { width:36px; padding:0; }
+  #ovFx { z-index:12; }
+  .dgrid { display:grid; grid-template-columns:250px minmax(0,1fr); gap:24px; align-items:start; }
+  @media (max-width:700px) { .dgrid { grid-template-columns:1fr; } }
+  .dleft { display:flex; flex-direction:column; gap:10px; }
+  .dicon { height:120px; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#0c1715; font-weight:700; text-align:center; padding:8px; }
+  .dicon .big { font-size:26px; line-height:1.1; word-break:break-word; }
+  .dicon .cat { font-size:13px; opacity:.75; margin-top:4px; text-transform:uppercase; letter-spacing:.05em; }
+  .dname { font-size:22px; font-weight:700; }
+  .dpos { color:var(--dim); font-size:14px; }
+  .dleft button { min-height:52px; font-size:16px; }
+  .drow { display:grid; grid-template-columns:100px 48px minmax(0,1fr) 48px 84px; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); }
+  .drow .pname { font-size:15px; color:var(--fg); }
+  .drow .pval { font-size:16px; }
+  .drow input[type=range] { height:48px; }
+  .drow button { padding:0; font-size:20px; }
   #log { white-space:pre-wrap; font:11px ui-monospace, Menlo, monospace; max-height:260px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; color:var(--dim); }
 
   /* dialog */
@@ -134,6 +150,12 @@
 <div id="ovFx" class="overlay">
   <div class="ohead"><h2 id="fxTitle">Choose effect</h2><button class="small close">Close</button></div>
   <div class="obody"><div id="cats"></div><div id="fxgrid"></div></div>
+</div>
+
+<!-- effect detail -->
+<div id="ovDetail" class="overlay">
+  <div class="ohead"><button class="small" id="dPrev" aria-label="Previous effect">◀</button><h2 id="dTitle">Effect</h2><button class="small" id="dNext" aria-label="Next effect">▶</button><button class="small" id="dClose">Close</button></div>
+  <div class="obody"><div class="dgrid"><div class="dleft" id="dLeft"></div><div id="dRight"></div></div></div>
 </div>
 
 <!-- library -->
@@ -219,6 +241,8 @@ let names = [];            // patch names by slot
 let edited = false;
 let firstFx = false;      // after a patch change, show effect 1
 let bypassed = null;       // null, or array of slots that were on before bypass
+let solo = null;           // null, or { slot, prev: [on states before solo] }
+let detailSlot = null;     // effect shown in the detail view
 const waiters = [];
 const timers = {};
 
@@ -330,7 +354,7 @@ function onMessage(ev) {
   }
   if (st === 0xB0 && d[1] === 0x20) { bank = d[2]; return; }
   if (st === 0xC0) {           // patch changed on the pedal
-    program = d[1]; edited = false; bypassed = null; firstFx = true; showHead();
+    program = d[1]; edited = false; bypassed = null; solo = null; firstFx = true; showHead();
     clearTimeout(timers.pc); timers.pc = setTimeout(requestPatch, 150); return;
   }
   if (devId === null || d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== devId) return;
@@ -499,6 +523,7 @@ function render() {
     right.onclick = () => moveEffect(slot, slot + 1);
     const nm = document.createElement("span"); nm.className = "fxname";
     nm.textContent = fx.id === 0 ? "(empty)" : (inf ? inf[0] : "Effect " + fx.id.toString(16));
+    nm.title = "Open detail view"; nm.addEventListener("click", () => openDetail(slot));
     head.append(nr, left, right, nm);
     const mb = document.createElement("button"); mb.className = "mv small"; mb.textContent = "⋯"; mb.setAttribute("aria-label", "Effect menu");
     mb.onclick = () => effectMenu(slot);
@@ -506,9 +531,12 @@ function render() {
     if (fx.id !== 0) {
       const t = document.createElement("button");
       t.className = "toggle small" + (fx.on ? " on" : ""); t.textContent = fx.on ? "ON" : "OFF";
+      const so = document.createElement("button"); so.className = "small solo" + (solo && solo.slot === slot ? " warn" : ""); so.textContent = "S"; so.title = "Solo: only this effect on";
+      so.onclick = () => soloFx(slot);
+      head.appendChild(so);
       t.dataset.slot = slot;
       if (findMap(slot, -1, fx.id)) t.classList.add("mapped");
-      t.onclick = () => { if (learning) { setTarget(slot, -1, t); return; } fx.on = !fx.on; setParam(slot, 0, fx.on ? 1 : 0, true); if (bypassed && fx.on) bypassed = null; setEdited(); render(); };
+      t.onclick = () => { if (learning) { setTarget(slot, -1, t); return; } toggleFx(slot); };
       head.appendChild(t);
     }
     card.appendChild(head);
@@ -530,11 +558,12 @@ function render() {
     box.appendChild(add);
   }
   feedbackAll();
+  if (detailSlot !== null) drawDetail();
 }
 
 // drag and drop by the grip
 function startDrag(e, from, card) {
-  if (bypassed || !patch || patch.effects.length < 2) return;
+  if (bypassed || solo || !patch || patch.effects.length < 2) return;
   e.preventDefault();
   const ghost = card.cloneNode(true); ghost.classList.add("ghost");
   const r = card.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
@@ -586,16 +615,96 @@ async function selectPatch(n) {
   n = (n + numPatches) % numPatches;
   bank = Math.floor(n / perBank); program = n % perBank;
   send([0xB0, 0x00, 0x00]); send([0xB0, 0x20, bank]); send([0xC0, program]);
-  edited = false; bypassed = null; patch = null; firstFx = true; render();
+  edited = false; bypassed = null; solo = null; patch = null; firstFx = true; render();
   await sleep(250);
   await requestPatch();
 }
 $("prev").onclick = () => selectPatch(curSlot() - 1);
 $("next").onclick = () => selectPatch(curSlot() + 1);
 
+// ---------- detail view of one effect ----------
+const CATCOL = { 1: "#e0a85c", 2: "#c9d36a", 6: "#4fb3a9", 7: "#b48ce0", 8: "#5c9de0", 9: "#e07f9c" };
+function openDetail(slot) {
+  if (!patch || !patch.effects[slot]) return;
+  detailSlot = slot; selectSlot(slot); drawDetail(); open("ovDetail");
+}
+function closeDetail() { detailSlot = null; $("ovDetail").classList.remove("open"); render(); }
+function drawDetail() {
+  const slot = detailSlot, fx = patch && patch.effects[slot];
+  if (!fx) { closeDetail(); return; }
+  const n = patch.effects.length, inf = fxInfo(fx.id), cat = fx.id >>> 24;
+  $("dTitle").textContent = "Effect " + (slot + 1) + " of " + n;
+  $("dPrev").disabled = slot === 0; $("dNext").disabled = slot === n - 1;
+  const L = $("dLeft"); L.innerHTML = "";
+  const icon = document.createElement("div"); icon.className = "dicon"; icon.style.background = CATCOL[cat] || "#8b909a";
+  if (!fx.on) icon.style.opacity = ".45";
+  icon.innerHTML = '<span class="big"></span><span class="cat"></span>';
+  icon.firstChild.textContent = fx.id === 0 ? "–" : (inf ? inf[0] : "?");
+  icon.lastChild.textContent = CATS[cat] || "";
+  const nm = document.createElement("div"); nm.className = "dname"; nm.textContent = fx.id === 0 ? "(empty)" : (inf ? inf[0] : "Effect " + fx.id.toString(16));
+  const pos = document.createElement("div"); pos.className = "dpos"; pos.textContent = (CATS[cat] || "") + " · position " + (slot + 1) + " of " + n;
+  L.append(icon, nm, pos);
+  if (fx.id !== 0) {
+    const t = document.createElement("button"); t.className = fx.on ? "on" : ""; t.textContent = fx.on ? "ON" : "OFF";
+    t.onclick = () => toggleFx(slot);
+    const so = document.createElement("button"); so.className = solo && solo.slot === slot ? "warn" : ""; so.textContent = solo && solo.slot === slot ? "Solo (tap to end)" : "Solo";
+    so.onclick = () => soloFx(slot);
+    L.append(t, so);
+  }
+  const ch = document.createElement("button"); ch.textContent = "Change effect…";
+  ch.onclick = () => pickEffect("Change effect " + (slot + 1), fx.id, id => changeEffect(slot, id));
+  L.appendChild(ch);
+  const R = $("dRight"); R.innerHTML = "";
+  if (inf) inf[1].forEach((pm, pi) => {
+    if (pi >= fx.params.length) return;
+    const row = document.createElement("div"); row.className = "drow"; row.dataset.pi = pi;
+    const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
+    const minus = document.createElement("button"); minus.textContent = "−"; minus.setAttribute("aria-label", "Decrease " + pm[0]);
+    const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
+    const plus = document.createElement("button"); plus.textContent = "+"; plus.setAttribute("aria-label", "Increase " + pm[0]);
+    const vl = document.createElement("span"); vl.className = "pval"; vl.textContent = valText(pm, fx.params[pi]);
+    const apply = (v, now) => {
+      v = Math.max(0, Math.min(pm[1], v)); if (v === fx.params[pi] && !now) return;
+      fx.params[pi] = v; sl.value = v; vl.textContent = valText(pm, v);
+      setParam(slot, pi + 2, v, now); feedback(slot, pi, v); if (!edited) setEdited();
+    };
+    sl.oninput = () => apply(+sl.value);
+    minus.onclick = () => apply(fx.params[pi] - 1, true);
+    plus.onclick = () => apply(fx.params[pi] + 1, true);
+    row.append(pn, minus, sl, plus, vl); R.appendChild(row);
+  });
+  if (!R.children.length) R.innerHTML = '<p class="note">This effect has no parameters.</p>';
+}
+$("dClose").onclick = closeDetail;
+$("dPrev").onclick = () => { if (detailSlot > 0) openDetail(detailSlot - 1); };
+$("dNext").onclick = () => { if (patch && detailSlot < patch.effects.length - 1) openDetail(detailSlot + 1); };
+
+// on/off by hand (card, detail view, controller)
+function toggleFx(slot, on) {
+  const fx = patch && patch.effects[slot]; if (!fx || fx.id === 0) return;
+  fx.on = on === undefined ? !fx.on : on;
+  setParam(slot, 0, fx.on ? 1 : 0, true);
+  if (bypassed && fx.on) bypassed = null;
+  solo = null;
+  setEdited(); render();
+}
+// solo: only this effect on; tap again to restore exactly the previous on/off states
+function setOn(s, on) { const fx = patch.effects[s]; if (fx && fx.id !== 0 && fx.on !== on) { fx.on = on; setParam(s, 0, on ? 1 : 0, true); } }
+function endSolo() { if (!solo) return; solo.prev.forEach((on, s) => setOn(s, on)); solo = null; }
+function soloFx(slot) {
+  if (!patch || !patch.effects[slot] || patch.effects[slot].id === 0) return;
+  if (bypassed) { bypassed.forEach(s => setOn(s, true)); bypassed = null; }
+  if (solo && solo.slot === slot) { endSolo(); render(); return; }
+  endSolo();
+  solo = { slot, prev: patch.effects.map(fx => fx.on) };
+  patch.effects.forEach((fx, s) => setOn(s, s === slot));
+  render();
+}
+
 // bypass: turn all active effects off, then back on (only those that were on)
 $("bypass").onclick = () => {
   if (!patch) return;
+  if (solo) endSolo();
   if (!bypassed) {
     bypassed = [];
     patch.effects.forEach((fx, s) => { if (fx.id !== 0 && fx.on) { bypassed.push(s); fx.on = false; setParam(s, 0, 0, true); } });
@@ -639,7 +748,7 @@ async function selectStoreSlot(i) {
 }
 $("store").onclick = async () => {
   if (!rawPatch || devId === null) return;
-  if (bypassed) { await info("Turn bypass off first, otherwise the patch would be stored with all effects off."); return; }
+  if (bypassed || solo) { await info("Turn " + (solo ? "solo" : "bypass") + " off first, otherwise the patch would be stored with effects switched off."); return; }
   $("storeWhat").textContent = "To store: " + patchName(rawPatch) + "\n" + chainText(rawPatch);
   open("ovStore");
   selectStoreSlot(curSlot());
@@ -697,7 +806,7 @@ function swapRaw(p, a, b) {
 }
 // move effect from slot a to slot b (neighbour swaps, uploaded once)
 async function moveEffect(a, b) {
-  if (!rawPatch || bypassed) { if (bypassed) await info("Turn bypass off before moving effects."); return; }
+  if (!rawPatch || bypassed || solo) { if (bypassed || solo) await info("Turn " + (solo ? "solo" : "bypass") + " off before moving effects."); return; }
   const p = rawPatch.slice(), numFx = i32(p, 12);
   if (a === b || b < 0 || b >= numFx || !chunks(p).EDTB) return;
   const step = b > a ? 1 : -1;
@@ -715,7 +824,7 @@ const CATS = { 1: "Dynamics", 2: "Filter", 6: "Modulation", 7: "SFX", 8: "Delay"
 if (window.ZP) ZP.setLogLevel(ZP.LogLevel.Error);
 async function editChain(change) {
   if (!rawPatch || !window.ZP) return false;
-  if (bypassed) { await info("Turn bypass off first."); return false; }
+  if (bypassed || solo) { await info("Turn " + (solo ? "solo" : "bypass") + " off first."); return false; }
   let data;
   try {
     const zp = ZP.ZoomPatch.fromPatchData(rawPatch);
@@ -745,7 +854,7 @@ function addEffect(slot, id) {
 }
 function removeEffect(slot) { return editChain(zp => { zp.deleteEffectInSlot(slot); }); }
 async function changeEffect(slot, id) {
-  if (bypassed) { await info("Turn bypass off first."); return; }
+  if (bypassed || solo) { await info("Turn " + (solo ? "solo" : "bypass") + " off first."); return; }
   if (patch.effects[slot].id === 0) { await addEffect(slot, id); return; }   // empty patch: add instead
   zoom([0x64, 0x20, 0x00, slot, 0x01, id & 0x7F, (id >>> 7) & 0x7F, (id >>> 14) & 0x7F, (id >>> 21) & 0x7F, (id >>> 28) & 0x7F]);
   setEdited();
@@ -754,13 +863,14 @@ async function changeEffect(slot, id) {
 }
 async function effectMenu(slot) {
   const fx = patch.effects[slot], n = patch.effects.length, empty = fx.id === 0;
-  const opts = [{ label: "Change effect", cls: "on" }];
+  const opts = [{ label: "Details" }, { label: "Change effect", cls: "on" }];
   if (!empty && n < MAXFX) opts.push({ label: "Add effect after" });
   if (!empty && n > 1) opts.push({ label: "Remove", cls: "danger" });
   opts.push({ label: "Cancel" });
   const i = await ask("Effect " + (slot + 1) + (empty ? "" : ": " + (fxInfo(fx.id) ? fxInfo(fx.id)[0] : "")), opts);
   const what = opts[i].label;
-  if (what === "Change effect") pickEffect("Change effect " + (slot + 1), fx.id, id => changeEffect(slot, id));
+  if (what === "Details") openDetail(slot);
+  else if (what === "Change effect") pickEffect("Change effect " + (slot + 1), fx.id, id => changeEffect(slot, id));
   else if (what === "Add effect after") pickEffect("Add after effect " + (slot + 1), null, id => addEffect(slot + 1, id));
   else if (what === "Remove") removeEffect(slot);
 }
@@ -879,7 +989,7 @@ function libRow(it, idx) {
       if (c === 0) return;
       if (c === 2) try { localStorage.setItem("ms70cdrp.autosaveok", "1"); } catch (e) { /* ignore */ }
     }
-    const p = unb64(it.data); if (uploadCurrent(p)) { rawPatch = p; patch = parsePatch(p); bypassed = null; setEdited(); render(); $("ovLib").classList.remove("open"); status("Playing \"" + it.name + "\" (not stored). Tap Store to keep it in slot " + (curSlot() + 1) + "."); } };
+    const p = unb64(it.data); if (uploadCurrent(p)) { rawPatch = p; patch = parsePatch(p); bypassed = null; solo = null; setEdited(); render(); $("ovLib").classList.remove("open"); status("Playing \"" + it.name + "\" (not stored). Tap Store to keep it in slot " + (curSlot() + 1) + "."); } };
   const sel = document.createElement("select");
   for (let i = 0; i < numPatches; i++) { const o = document.createElement("option"); o.value = i; o.textContent = (i + 1) + (names[i] ? " " + names[i] : ""); sel.appendChild(o); }
   const m = /slot (\d+)/.exec(it.note || "");
@@ -1105,7 +1215,7 @@ function onCtl(ev) {
   const fx = patch.effects[slot]; if (!fx || fx.id === 0) return;
   if (m.pi < 0) {
     const on = val >= 64; if (on === fx.on) return;
-    fx.on = on; setParam(slot, 0, on ? 1 : 0, true); if (bypassed && on) bypassed = null; setEdited(); render(); return;
+    toggleFx(slot, on); return;
   }
   const inf = fxInfo(fx.id), pm = inf && inf[1][m.pi];
   if (!pm || m.pi >= fx.params.length) return;
@@ -1114,6 +1224,8 @@ function onCtl(ev) {
   fx.params[m.pi] = v; setParam(slot, m.pi + 2, v); if (!edited) setEdited();
   const row = document.querySelector('#slots .slot[data-slot="' + slot + '"] .param[data-pi="' + m.pi + '"]');
   if (row) { row.querySelector("input").value = v; row.querySelector(".pval").textContent = valText(pm, v); }
+  const drow = detailSlot === slot && document.querySelector('#dRight .drow[data-pi="' + m.pi + '"]');
+  if (drow) { drow.querySelector("input").value = v; drow.querySelector(".pval").textContent = valText(pm, v); }
 }
 function feedbackSend(m, v) {
   if (!ctlOut || !ctlCfg.fb || !active) return;

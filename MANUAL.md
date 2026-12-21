@@ -42,9 +42,16 @@ Below the bar, a status line shows progress and messages.
 Each effect of the chain is shown as a card, in the order of the chain.
 
 - **ON / OFF** turns the effect on or off.
+- **S** (solo) turns all other effects off, so you hear only this effect. Tap **S** again to turn exactly the previously active effects back on. Tapping **S** on another effect moves the solo there. While solo is on, Store, moving and changing effects are blocked; Bypass or turning an effect on or off by hand ends solo.
 - **Sliders** set the parameters. Names and values are shown as on the pedal (note values such as 1/4, 1/8T = triplet, 1/4. = dotted).
 - **Turquoise frame:** the effect currently shown on the pedal's display. Tap a card (not a button) to show that effect on the pedal. Selecting an effect on the pedal moves the frame as well. When you switch patches, effect 1 is selected.
 - Changes made on the pedal itself (knobs, switches) appear on the page automatically.
+
+### Detail view
+Tap the **effect name** on a card (or ⋯ → **Details**) to open the detail view of that effect:
+- Left: name and category, **ON/OFF**, **Solo** and **Change effect…**.
+- Right: wide sliders for finer adjustment, with **−** and **+** buttons that change the value by one step.
+- ◀ ▶ at the top switch to the previous or next effect of the chain; **Close** returns to the cards.
 
 All changes go to the pedal's edit buffer first. They are kept only if you tap **Store** (or if Auto Save is on).
 
