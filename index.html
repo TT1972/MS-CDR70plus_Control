@@ -231,6 +231,15 @@
   </div>
 </div>
 
+<!-- fader picker for one setlist entry -->
+<div id="ovFad" class="overlay">
+  <div class="ohead"><button class="small" id="fadBack">◀ Setlist</button><h2 id="fadTitle">Faders</h2><span id="fadCount" class="note"></span></div>
+  <div class="obody">
+    <p class="note">Tap up to 6 parameters. They appear as big faders when this setlist entry is played; the order of tapping is the order on screen. Favorites (★ in the effect detail view) are preselected when a patch is added to a setlist.</p>
+    <div id="fadBody"></div>
+  </div>
+</div>
+
 <!-- performance view -->
 <div id="ovPerf" class="overlay">
   <div class="ohead"><button class="small" id="perfExit">Exit</button><h2 id="pTitle">Setlist</h2><button id="pLearn" style="display:none">Learn</button></div>
@@ -759,7 +768,7 @@ function drawDetail() {
     const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
     const starred = perfSel(curSlot()).some(x => x.pos === slot && x.pi === pi);
     const star = document.createElement("button"); star.className = "star" + (starred ? " on" : ""); star.textContent = starred ? "★" : "☆";
-    star.title = "Show as big fader in performance mode"; star.setAttribute("aria-label", star.title);
+    star.title = "Favorite: preselected as a big fader when this patch is added to a setlist"; star.setAttribute("aria-label", star.title);
     star.onclick = () => toggleStar(slot, pi);
     const minus = document.createElement("button"); minus.textContent = "−"; minus.setAttribute("aria-label", "Decrease " + pm[0]);
     const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
@@ -1393,12 +1402,27 @@ $("mapClear").onclick = async () => { if (maps.length && await confirmIt("Remove
 $("learn").onclick = $("dLearn").onclick = $("pLearn").onclick = () => setLearning(!learning);
 
 // ---------- setlists and performance mode ----------
+// favorite parameters per pedal slot (stars in the detail view, max 6): preselected faders for new setlist entries
+const PPKEY = "ms70cdrp.perfparams.v1", MAXFADERS = 6;
+let perfParams = {};
+try { perfParams = JSON.parse(localStorage.getItem(PPKEY) || "{}") || {}; } catch (e) { perfParams = {}; }
+const perfSel = slotNr => Array.isArray(perfParams[slotNr]) ? perfParams[slotNr] : [];
 const SETKEY = "ms70cdrp.setlists.v1", PCKEY = "ms70cdrp.pc.v1";
 let setlists = [], curSet = 0, perfIdx = -1, pcIn = null, lastPC = 0, wakeLock = null;
 let pcCfg = { name: "", ch: -1, mode: "next" };
 try { setlists = JSON.parse(localStorage.getItem(SETKEY) || "[]"); } catch (e) { setlists = []; }
 try { Object.assign(pcCfg, JSON.parse(localStorage.getItem(PCKEY) || "{}")); } catch (e) { /* ignore */ }
 if (!Array.isArray(setlists) || !setlists.length) setlists = [{ name: "Setlist 1", items: [] }];
+// setlist entry = { slot, faders: [{pos, pi, fx}] }; older versions stored plain slot numbers
+function normItem(x) {
+  if (Number.isInteger(x)) x = { slot: x, faders: perfSel(x) };
+  if (!x || !Number.isInteger(x.slot) || x.slot < 0 || x.slot >= 1000) return null;
+  const f = (Array.isArray(x.faders) ? x.faders : []).filter(y => y && Number.isInteger(y.pos) && Number.isInteger(y.pi) && Number.isInteger(y.fx));
+  return { slot: x.slot, faders: f.slice(0, MAXFADERS).map(y => ({ pos: y.pos, pi: y.pi, fx: y.fx })) };
+}
+setlists = setlists.filter(l => l && typeof l.name === "string");
+setlists.forEach(l => { l.items = (Array.isArray(l.items) ? l.items : []).map(normItem).filter(Boolean); });
+if (!setlists.length) setlists = [{ name: "Setlist 1", items: [] }];
 const saveSets = () => { try { localStorage.setItem(SETKEY, JSON.stringify(setlists)); localStorage.setItem(PCKEY, JSON.stringify(pcCfg)); } catch (e) { status("Could not save the setlists on this device.", true); } };
 const curList = () => setlists[curSet] || setlists[0];
 const slotLabel = n => String(n + 1).padStart(2, "0") + " " + (names[n] || "…");
@@ -1412,16 +1436,18 @@ function drawSets() {
   const box = $("setItems"); box.innerHTML = "";
   const items = curList().items;
   if (!items.length) box.innerHTML = '<p class="note">Empty. Tap patches below to add them.</p>';
-  items.forEach((n, i) => {
+  items.forEach((it, i) => {
     const r = document.createElement("div"); r.className = "maprow";
-    const sp = document.createElement("span"); sp.textContent = (i + 1) + ".  " + slotLabel(n);
+    const sp = document.createElement("span"); sp.textContent = (i + 1) + ".  " + slotLabel(it.slot);
+    const fd = document.createElement("button"); fd.className = "small" + (it.faders.length ? " on" : ""); fd.textContent = "Faders (" + it.faders.length + ")";
+    fd.title = "Choose up to " + MAXFADERS + " big faders for this entry"; fd.onclick = () => openFaders(it);
     const up = document.createElement("button"); up.className = "small"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", "Move up");
     const dn = document.createElement("button"); dn.className = "small"; dn.textContent = "↓"; dn.disabled = i === items.length - 1; dn.setAttribute("aria-label", "Move down");
     const del = document.createElement("button"); del.className = "small danger"; del.textContent = "✕"; del.setAttribute("aria-label", "Remove");
     up.onclick = () => { items.splice(i - 1, 0, items.splice(i, 1)[0]); saveSets(); drawSets(); };
     dn.onclick = () => { items.splice(i + 1, 0, items.splice(i, 1)[0]); saveSets(); drawSets(); };
     del.onclick = () => { items.splice(i, 1); saveSets(); drawSets(); };
-    r.append(sp, up, dn, del); box.appendChild(r);
+    r.append(sp, fd, up, dn, del); box.appendChild(r);
   });
   const g = $("setAdd"); g.innerHTML = "";
   for (let i = 0; i < numPatches; i++) {
@@ -1429,7 +1455,7 @@ function drawSets() {
     const nn = document.createElement("span"); nn.className = "n"; nn.textContent = String(i + 1).padStart(2, "0");
     const t = document.createElement("span"); t.className = "t"; t.textContent = names[i] || "…";
     b.append(nn, t);
-    b.onclick = () => { items.push(i); saveSets(); drawSets(); };
+    b.onclick = () => { items.push({ slot: i, faders: perfSel(i) }); saveSets(); drawSets(); };
     g.appendChild(b);
   }
   $("pcCh").value = pcCfg.ch; $("pcMode").value = pcCfg.mode;
@@ -1452,20 +1478,72 @@ $("setDel").onclick = async () => {
   setlists.splice(curSet, 1); if (!setlists.length) setlists.push({ name: "Setlist 1", items: [] });
   curSet = 0; saveSets(); drawSets();
 };
-const setsJson = () => JSON.stringify({ format: "ms70cdrp-setlists", version: 1, setlists }, null, 1);
+const setsJson = () => JSON.stringify({ format: "ms70cdrp-setlists", version: 2, setlists }, null, 1);
 $("setSave").onclick = () => downloadBytes(new TextEncoder().encode(setsJson()), "MS-70CDR+ setlists.json", "application/json");
 $("setCopy").onclick = () => copy(setsJson(), "Setlists");
 function importSetlists(arr) {
   let n = 0;
   arr.forEach(l => {
     if (!l || typeof l.name !== "string" || !Array.isArray(l.items)) return;
-    const items = l.items.filter(x => Number.isInteger(x) && x >= 0 && x < 1000);
+    const items = l.items.map(normItem).filter(Boolean);
     let name = l.name, k = 2; while (setlists.some(x => x.name === name)) name = l.name + " (" + k++ + ")";
     setlists.push({ name, items }); n++;
   });
   if (setlists.length > 1 && !setlists[0].items.length && setlists[0].name === "Setlist 1") setlists.shift();
   saveSets(); status(n + " setlist" + (n === 1 ? "" : "s") + " imported.");
 }
+// fader picker for one setlist entry
+let fadItem = null, fadPatch = null;
+async function openFaders(it) {
+  fadItem = it; fadPatch = null; open("ovFad");
+  $("fadTitle").textContent = "Faders · " + slotLabel(it.slot);
+  $("fadCount").textContent = it.faders.length + " / " + MAXFADERS;
+  $("fadBody").innerHTML = '<p class="note">Reading the patch from the pedal…</p>';
+  let p = null;
+  if (patch && it.slot === curSlot()) p = patch;
+  else {
+    let raw = slotRaw[it.slot];
+    if (!raw && devId !== null) { raw = await downloadSlot(it.slot); if (raw) { slotRaw[it.slot] = raw; names[it.slot] = patchName(raw); } }
+    p = raw ? parsePatch(raw) : null;
+  }
+  if (fadItem !== it) return;
+  fadPatch = p; drawFad();
+}
+function drawFad() {
+  const it = fadItem, p = fadPatch, box = $("fadBody"); box.innerHTML = "";
+  $("fadTitle").textContent = "Faders · " + slotLabel(it.slot);
+  $("fadCount").textContent = it.faders.length + " / " + MAXFADERS;
+  if (!p) { box.innerHTML = '<p class="note">Could not read this patch. Connect the pedal and open this page again.</p>'; return; }
+  const lost = it.faders.filter(x => resolveSel(x, p) < 0);
+  if (lost.length) {
+    const r = document.createElement("div"); r.className = "row";
+    const t = document.createElement("span"); t.className = "note"; t.textContent = lost.length + " chosen parameter(s) belong to an effect that is no longer in this patch.";
+    const b = document.createElement("button"); b.className = "small"; b.textContent = "Remove them";
+    b.onclick = () => { it.faders = it.faders.filter(x => resolveSel(x, p) >= 0); saveSets(); drawFad(); };
+    r.append(t, b); box.appendChild(r);
+  }
+  p.effects.forEach((fx, s) => {
+    const inf = fx.id ? fxInfo(fx.id) : null; if (!inf) return;
+    const sec = document.createElement("section");
+    const h = document.createElement("h3"); h.textContent = (s + 1) + ". " + inf[0]; sec.appendChild(h);
+    const row = document.createElement("div"); row.className = "row";
+    inf[1].forEach((pm, pi) => {
+      if (pi >= fx.params.length) return;
+      const k = it.faders.findIndex(x => x.pi === pi && resolveSel(x, p) === s);
+      const b = document.createElement("button"); b.className = "small" + (k >= 0 ? " on" : "");
+      b.textContent = (k >= 0 ? "★ " : "☆ ") + pm[0]; b.setAttribute("aria-pressed", k >= 0);
+      b.onclick = async () => {
+        if (k >= 0) it.faders.splice(k, 1);
+        else if (it.faders.length >= MAXFADERS) { await info("At most " + MAXFADERS + " faders per setlist entry. Remove one first."); return; }
+        else it.faders.push({ pos: s, pi, fx: fx.id });
+        saveSets(); drawFad();
+      };
+      row.appendChild(b);
+    });
+    sec.appendChild(row); box.appendChild(sec);
+  });
+}
+$("fadBack").onclick = () => { fadItem = null; $("ovFad").classList.remove("open"); drawSets(); };
 $("perfBtn").onclick = () => { drawSets(); open("ovSet"); loadNamesForSets(); };
 async function loadNamesForSets() {
   if (devId === null) return;
@@ -1496,20 +1574,15 @@ $("perfExit").onclick = () => {
 async function perfGo(i) {
   const items = curList().items;
   if (!perfOn || i < 0 || i >= items.length || i === perfIdx) return;
-  perfIdx = i; perfDraw();
-  if (items[i] !== curSlot() || !patch) await selectPatch(items[i], true);
+  perfIdx = i; perfShowAll = false; perfDraw();
+  if (items[i].slot !== curSlot() || !patch) await selectPatch(items[i].slot, true);
 }
-// parameters chosen for big faders, per pedal slot (max 6)
-const PPKEY = "ms70cdrp.perfparams.v1", MAXFADERS = 6;
-let perfParams = {};
-try { perfParams = JSON.parse(localStorage.getItem(PPKEY) || "{}") || {}; } catch (e) { perfParams = {}; }
-const perfSel = slotNr => Array.isArray(perfParams[slotNr]) ? perfParams[slotNr] : [];
 async function toggleStar(pos, pi) {
   if (!patch || !patch.effects[pos]) return;
   const k = curSlot(), l = perfSel(k).slice(), i = l.findIndex(x => x.pos === pos && x.pi === pi);
   if (i >= 0) l.splice(i, 1);
   else {
-    if (l.length >= MAXFADERS) { await info("At most " + MAXFADERS + " parameters per patch can be shown as big faders. Remove a star first."); return; }
+    if (l.length >= MAXFADERS) { await info("At most " + MAXFADERS + " favorites per patch. Remove a star first."); return; }
     l.push({ pos, pi, fx: patch.effects[pos].id });
   }
   if (l.length) perfParams[k] = l; else delete perfParams[k];
@@ -1517,9 +1590,9 @@ async function toggleStar(pos, pi) {
   drawDetail();
 }
 // resolve a stored selection against the loaded patch (effect may have moved)
-function resolveSel(x) {
+function resolveSel(x, p = patch) {
   let s = x.pos;
-  if (!patch.effects[s] || patch.effects[s].id !== x.fx) s = patch.effects.findIndex(fx => fx.id === x.fx);
+  if (!p.effects[s] || p.effects[s].id !== x.fx) s = p.effects.findIndex(fx => fx.id === x.fx);
   return s;
 }
 let perfShowAll = false;
@@ -1563,7 +1636,7 @@ function perfMark(el, kind) {
 }
 function perfDraw() {
   if (!perfOn) return;
-  const items = curList().items, i = perfIdx, slot = items[i];
+  const items = curList().items, i = perfIdx, slot = items[i].slot;
   $("pTitle").textContent = curList().name + " · " + (i + 1) + " / " + items.length;
   $("pPrev").disabled = i <= 0; $("pNextBtn").disabled = i >= items.length - 1;
   perfMark($("pPrev"), "prev"); perfMark($("pNextBtn"), "next");
@@ -1571,16 +1644,17 @@ function perfDraw() {
   $("pName").textContent = loaded ? patch.name : (names[slot] || "…");
   $("pInfo").textContent = "Slot " + (slot + 1) + " · patch " + (i + 1) + " of " + items.length;
   const nx = $("pNext"); nx.innerHTML = "";
-  if (i < items.length - 1) { nx.append("Next: "); const b = document.createElement("b"); b.textContent = slotLabel(items[i + 1]); nx.appendChild(b); }
+  if (i < items.length - 1) { nx.append("Next: "); const b = document.createElement("b"); b.textContent = slotLabel(items[i + 1].slot); nx.appendChild(b); }
   else nx.textContent = "End of setlist";
   const box = $("pFx"); box.innerHTML = "";
   const fb = $("pFaders"); fb.innerHTML = "";
-  const sel = loaded ? perfSel(slot) : [];
-  fb.style.display = sel.length ? "" : "none";
+  const sel = loaded ? items[i].faders.filter(x => resolveSel(x) >= 0) : [];
+  // faders and the full view replace each other; the button switches
+  fb.style.display = sel.length && !perfShowAll ? "" : "none";
   $("pToggleAll").style.display = sel.length ? "" : "none";
-  $("pToggleAll").textContent = perfShowAll ? "Hide other effects" : "Show all effects";
+  $("pToggleAll").textContent = perfShowAll ? "Show faders" : "Show all effects";
   if (!loaded) return;
-  if (sel.length) { drawFaders(fb, sel); if (!perfShowAll) return; }
+  if (sel.length && !perfShowAll) { drawFaders(fb, sel); return; }
   patch.effects.forEach((fx, s) => {
     if (fx.id === 0) return;
     const inf = fxInfo(fx.id);
