@@ -31,6 +31,7 @@ Page: https://tt1972.github.io/MS-CDR70plus_Control/
 | **Bypass** | Turns all active effects off; tap again to turn exactly those effects back on |
 | **Store** | Stores the current chain into a slot of your choice |
 | **Learn** | Only shown when a MIDI controller is chosen: assign controller knobs to sliders (see chapter 8) |
+| **Fav.** | Shows the favorites (★ in the detail view) of the current patch as big vertical faders. ◀ ▶ in its header switch patches; **Close** returns. Edits are not stored until you tap **Store**. |
 | **Live** | Opens the **performance mode** with setlists (see chapter 9) |
 | ☰ | Opens the **library** and tools |
 
@@ -52,7 +53,7 @@ Each effect of the chain is shown as a card, in the order of the chain.
 ### Detail view
 Tap the **effect name** on a card (or ⋯ → **Details**) to open the detail view of that effect:
 - Left: a coloured card with the effect name and category, **ON/OFF**, **Solo** and **Change effect…**.
-- ☆ in front of a parameter marks it as a favorite (max. 6 per patch). Favorites are only a preselection: when you add this patch to a setlist, they become the entry's big faders (see chapter 9). Changing stars later does not change existing setlist entries.
+- ☆ in front of a parameter marks it as a favorite (max. 6 per patch). **Fav.** in the top bar shows them as big faders. In setlists favorites are only a preselection: when you add this patch to a setlist, they become the entry's big faders (see chapter 9). Changing stars later does not change existing setlist entries.
 - Right: wide sliders for finer adjustment, with **−** and **+** buttons that change the value by one step.
 - ◀ ▶ at the top switch to the previous or next effect of the chain; **Close** returns to the cards.
 - With a MIDI controller chosen (chapter 8), a **Learn** button appears at the top of the detail view as well. It works as in the card view: tap Learn, tap a slider or ON/OFF, turn or press a control; tap an assigned slider in Learn mode to **Unassign** it.

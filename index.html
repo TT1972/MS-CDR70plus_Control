@@ -89,9 +89,9 @@
   .drow.mapped .pname { color:var(--acc); }
   .drow.mapped .pname::before { content:"● "; }
   .dtoggle.mapped { box-shadow:inset 0 -4px 0 var(--acc); }
-  #dStatus { padding:4px 14px; color:var(--dim); font-size:13px; }
-  #dStatus:empty { display:none; }
-  #dStatus.err { color:var(--err); }
+  #dStatus, #fvStatus { padding:4px 14px; color:var(--dim); font-size:13px; }
+  #dStatus:empty, #fvStatus:empty { display:none; }
+  #dStatus.err, #fvStatus.err { color:var(--err); }
   .maprow { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .maprow span { flex:1; }
   .solo { width:36px; padding:0; }
@@ -133,6 +133,7 @@
   .star { padding:0; font-size:22px; border:0; background:none; color:var(--dim); min-height:44px; }
   .star.on { color:var(--warn); }
   #pFaders { display:flex; gap:14px; justify-content:center; flex:1; min-height:300px; }
+  #fvFaders { display:flex; gap:14px; justify-content:center; flex:1; min-height:300px; padding:12px; }
   .fcol { flex:1 1 0; max-width:150px; display:flex; flex-direction:column; align-items:center; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px; }
   .fcol.off { opacity:.55; }
   .fcol .ffx { font-size:13px; color:var(--dim); text-align:center; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -164,6 +165,7 @@
   <button id="next" aria-label="Next patch">▶</button>
   <button id="bypass">Bypass</button>
   <button id="store" title="Store edits in this patch slot">Store</button>
+  <button id="favBtn" title="Favorite parameters of this patch as big faders">Fav.</button>
   <button id="perfBtn" title="Performance mode with setlists">Live</button>
   <button id="learn" title="Assign controller knobs to sliders" style="display:none">Learn</button>
   <button id="menu" aria-label="Library and settings">☰</button>
@@ -242,6 +244,13 @@
     <p class="note">Tap up to 6 parameters. They appear as big faders when this setlist entry is played; the order of tapping is the order on screen. Favorites (★ in the effect detail view) are preselected when a patch is added to a setlist.</p>
     <div id="fadBody"></div>
   </div>
+</div>
+
+<!-- favorites of the current patch as big faders -->
+<div id="ovFav" class="overlay">
+  <div class="ohead"><button class="small close">Close</button><button class="small" id="fvPrev" aria-label="Previous patch">◀</button><h2 id="fvTitle">Favorites</h2><button class="small" id="fvNext" aria-label="Next patch">▶</button></div>
+  <div id="fvStatus"></div>
+  <div id="fvFaders"></div>
 </div>
 
 <!-- performance view -->
@@ -364,7 +373,7 @@ function log(dir, d) {
   const txt = d.length > 32 ? hex(d.slice(0, 32)) + " … (" + d.length + " bytes)" : hex(d);
   el.textContent = (dir + " " + txt + "\n" + el.textContent).slice(0, 10000);
 }
-function status(t, err) { ["status", "dStatus", "pStatus"].forEach(id => { const s = $(id); if (s) { s.textContent = t || ""; s.className = err ? "err" : ""; } }); }
+function status(t, err) { ["status", "dStatus", "pStatus", "fvStatus"].forEach(id => { const s = $(id); if (s) { s.textContent = t || ""; s.className = err ? "err" : ""; } }); }
 
 // ---------- dialog ----------
 function ask(text, buttons) {
@@ -611,11 +620,13 @@ function showHead() {
   $("patchnum").textContent = devId === null ? "–" : String(curSlot() + 1).padStart(2, "0");
   $("patchname").textContent = devId === null ? "Not connected" : (patch ? patch.name : "…");
   $("edited").style.display = edited ? "inline" : "none";
+  $("fvTitle").textContent = $("patchnum").textContent + " " + $("patchname").textContent + (edited ? " (edited)" : "");
   $("bypass").className = bypassed ? "warn" : "";
 }
 
 function render() {
   showHead();
+  if ($("ovFav").classList.contains("open")) drawFav();
   const box = $("slots"); box.innerHTML = "";
   if (!patch) return;
   const n = patch.effects.length;
@@ -772,7 +783,7 @@ function drawDetail() {
     const pn = document.createElement("span"); pn.className = "pname"; pn.textContent = pm[0];
     const starred = perfSel(curSlot()).some(x => x.pos === slot && x.pi === pi);
     const star = document.createElement("button"); star.className = "star" + (starred ? " on" : ""); star.textContent = starred ? "★" : "☆";
-    star.title = "Favorite: preselected as a big fader when this patch is added to a setlist"; star.setAttribute("aria-label", star.title);
+    star.title = "Favorite: shown as a big fader under Fav. and preselected when this patch is added to a setlist"; star.setAttribute("aria-label", star.title);
     star.onclick = () => toggleStar(slot, pi);
     const minus = document.createElement("button"); minus.textContent = "−"; minus.setAttribute("aria-label", "Decrease " + pm[0]);
     const sl = document.createElement("input"); sl.type = "range"; sl.min = 0; sl.max = pm[1]; sl.step = 1; sl.value = fx.params[pi];
@@ -1554,6 +1565,17 @@ function drawFad() {
   });
 }
 $("fadBack").onclick = () => { fadItem = null; $("ovFad").classList.remove("open"); drawSets(); };
+// favorites (stars in the detail view) of the current patch as big faders
+function drawFav() {
+  const box = $("fvFaders"); box.innerHTML = "";
+  if (!patch) return;
+  const sel = perfSel(curSlot()).filter(x => resolveSel(x) >= 0);
+  if (!sel.length) { box.innerHTML = '<p class="note">No favorites in this patch yet. Open an effect (tap its name) and mark up to ' + MAXFADERS + ' parameters with ☆.</p>'; return; }
+  drawFaders(box, sel);
+}
+$("favBtn").onclick = () => { open("ovFav"); drawFav(); };
+$("fvPrev").onclick = () => selectPatch(curSlot() - 1);
+$("fvNext").onclick = () => selectPatch(curSlot() + 1);
 $("perfBtn").onclick = () => { drawSets(); open("ovSet"); loadNamesForSets(); };
 async function loadNamesForSets() {
   if (devId === null) return;
