@@ -111,6 +111,9 @@
   .drow button { padding:0; font-size:20px; }
   #ovSet .slotlist .maprow span { font-variant-numeric:tabular-nums; }
   #setAdd .pcell { min-height:48px; }
+  #setAdd .pcell.inset { border-color:var(--acc); background:rgba(79,179,169,.18); }
+  #setAdd .pcell.inset .n { color:var(--acc); font-weight:700; }
+  #setToast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:15; background:var(--acc); color:#0c1715; font-weight:600; padding:10px 18px; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,.5); display:none; max-width:90vw; }
   #perfBody { flex:1; display:grid; grid-template-columns:140px minmax(0,1fr) 140px; gap:12px; padding:12px; overflow:hidden; }
   .pbig { height:100%; min-height:200px; font-size:48px; border-radius:18px; }
   #pCenter { overflow:auto; display:flex; flex-direction:column; gap:6px; }
@@ -211,8 +214,9 @@
       <div id="setItems" class="slotlist"></div>
     </section>
     <section>
-      <h3>Add a patch (tap to append; the same patch can be added several times)</h3>
+      <h3>Add a patch (tap to append; the same patch can be added several times; ✓ = already in this setlist)</h3>
       <div id="setAdd" class="grid"></div>
+      <div id="setToast" role="status"></div>
     </section>
     <section>
       <h3>Program Change from another device</h3>
@@ -1451,14 +1455,20 @@ function drawSets() {
   });
   const g = $("setAdd"); g.innerHTML = "";
   for (let i = 0; i < numPatches; i++) {
-    const b = document.createElement("button"); b.className = "pcell";
-    const nn = document.createElement("span"); nn.className = "n"; nn.textContent = String(i + 1).padStart(2, "0");
+    const cnt = items.filter(x => x.slot === i).length;
+    const b = document.createElement("button"); b.className = "pcell" + (cnt ? " inset" : "");
+    const nn = document.createElement("span"); nn.className = "n"; nn.textContent = String(i + 1).padStart(2, "0") + (cnt ? "  ✓" + (cnt > 1 ? " " + cnt + "×" : "") : "");
     const t = document.createElement("span"); t.className = "t"; t.textContent = names[i] || "…";
     b.append(nn, t);
-    b.onclick = () => { items.push({ slot: i, faders: perfSel(i) }); saveSets(); drawSets(); };
+    b.onclick = () => { items.push({ slot: i, faders: perfSel(i) }); saveSets(); drawSets(); setToast("Added as no. " + items.length + ": " + slotLabel(i)); };
     g.appendChild(b);
   }
   $("pcCh").value = pcCfg.ch; $("pcMode").value = pcCfg.mode;
+}
+let toastT = null;
+function setToast(t) {
+  const el = $("setToast"); el.textContent = t; el.style.display = "block";
+  clearTimeout(toastT); toastT = setTimeout(() => { el.style.display = "none"; }, 2500);
 }
 function drawPcPorts(found) {
   const sel = $("pcSel"); sel.innerHTML = '<option value="">Off</option>';

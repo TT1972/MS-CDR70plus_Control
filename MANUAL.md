@@ -158,7 +158,7 @@ For playing live: step through a list of patches with big buttons or by MIDI.
 
 **Setlists** – tap **Live** in the top bar.
 1. Choose a setlist or create one with **New**; rename it with the name field and **Rename**.
-2. Tap patches in the grid to append them. The same patch can appear several times. Reorder with ↑ ↓, remove with ✕.
+2. Tap patches in the grid to append them. The same patch can appear several times. Reorder with ↑ ↓, remove with ✕. Patches already in the setlist are highlighted with ✓ (and a count if used more than once); a short message at the bottom confirms each added patch.
 3. **Faders (n)** next to an entry opens the fader page for this entry: it lists the effects of the patch with all parameters. Tap up to 6 parameters (★); the order of tapping is the order on screen. **◀ Setlist** goes back. Each entry has its own choice, so the same patch can use different faders in different setlists or at different positions. Favorites from the detail view are preselected when a patch is added.
 4. Optional: **Program Change from another device** – choose the input (e.g. your synthesizer), the channel and the mode:
    - *Every Program Change = next patch*: any Program Change goes one step forward.
