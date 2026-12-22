@@ -114,7 +114,7 @@
   #setAdd .pcell.inset { border-color:var(--acc); background:rgba(79,179,169,.18); }
   #setAdd .pcell.inset .n { color:var(--acc); font-weight:700; }
   #setToast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:15; background:var(--acc); color:#0c1715; font-weight:600; padding:10px 18px; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,.5); display:none; max-width:90vw; }
-  #perfBody { flex:1; display:grid; grid-template-columns:140px minmax(0,1fr) 140px; gap:12px; padding:12px; overflow:hidden; }
+  #perfBody { flex:1; display:grid; grid-template-columns:96px minmax(0,1fr) 96px; gap:12px; padding:12px; overflow:hidden; }
   .pbig { height:100%; min-height:200px; font-size:48px; border-radius:18px; }
   #pCenter { overflow:auto; display:flex; flex-direction:column; gap:6px; }
   #pName { font-size:34px; font-weight:700; line-height:1.15; }
@@ -129,22 +129,24 @@
   #pStatus.err { color:var(--err); }
   body.learning #perfBody .pbig { outline:2px dashed var(--warn); outline-offset:2px; }
   .pbig.mapped { box-shadow:inset 0 -5px 0 var(--acc); }
-  @media (max-width:700px) { #perfBody { grid-template-columns:80px minmax(0,1fr) 80px; } }
+  @media (max-width:700px) { #perfBody { grid-template-columns:64px minmax(0,1fr) 64px; } }
   .star { padding:0; font-size:22px; border:0; background:none; color:var(--dim); min-height:44px; }
   .star.on { color:var(--warn); }
-  #pFaders { display:flex; gap:14px; justify-content:center; flex:1; min-height:300px; }
-  #fvFaders { display:flex; gap:14px; justify-content:center; flex:1; min-height:300px; padding:12px; }
-  .fcol { flex:1 1 0; max-width:150px; display:flex; flex-direction:column; align-items:center; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px; }
+  #pFaders { display:flex; gap:10px; justify-content:center; flex:1; min-height:300px; }
+  #fvFaders { display:flex; gap:10px; justify-content:center; flex:1; min-height:300px; padding:12px; }
+  .fcol { flex:1 1 0; min-width:0; max-width:150px; display:flex; flex-direction:column; align-items:center; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px; }
   .fcol.off { opacity:.55; }
   .fcol .ffx { font-size:13px; color:var(--dim); text-align:center; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fcol .fpn { font-size:16px; font-weight:600; text-align:center; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .fcol .fval { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; min-height:28px; }
+  .fcol .fval { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; min-height:28px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ftrack { position:relative; flex:1; width:64px; min-height:200px; background:#0e0f12; border:1px solid var(--line); border-radius:12px; touch-action:none; cursor:ns-resize; overflow:hidden; }
   .ffill { position:absolute; left:0; right:0; bottom:0; background:var(--acc); opacity:.85; }
   .fthumb { position:absolute; left:-1px; right:-1px; height:10px; background:var(--fg); border-radius:4px; transform:translateY(50%); }
   .fbtns { display:flex; gap:6px; }
   .fbtns button { width:48px; padding:0; font-size:20px; }
-  #pToggleAll { align-self:flex-start; }
+  #pHead { display:flex; align-items:flex-start; gap:12px; }
+  #pHead > div { flex:1; min-width:0; }
+  #pToggleAll { flex:none; min-height:56px; padding:0 22px; font-size:18px; font-weight:600; }
   #log { white-space:pre-wrap; font:11px ui-monospace, Menlo, monospace; max-height:260px; overflow:auto; background:#0e0f12; padding:8px; border-radius:8px; color:var(--dim); }
 
   /* dialog */
@@ -241,7 +243,7 @@
 <div id="ovFad" class="overlay">
   <div class="ohead"><button class="small" id="fadBack">◀ Setlist</button><h2 id="fadTitle">Faders</h2><span id="fadCount" class="note"></span></div>
   <div class="obody">
-    <p class="note">Tap up to 6 parameters. They appear as big faders when this setlist entry is played; the order of tapping is the order on screen. Favorites (★ in the effect detail view) are preselected when a patch is added to a setlist.</p>
+    <p class="note">Tap up to 8 parameters. They appear as big faders when this setlist entry is played; the order of tapping is the order on screen. Favorites (★ in the effect detail view) are preselected when a patch is added to a setlist.</p>
     <div id="fadBody"></div>
   </div>
 </div>
@@ -259,7 +261,7 @@
   <div id="pStatus"></div>
   <div id="perfBody">
     <button id="pPrev" class="pbig" aria-label="Previous patch">◀</button>
-    <div id="pCenter"><div id="pName">–</div><div id="pInfo"></div><div id="pNext"></div><div id="pFaders"></div><button class="small" id="pToggleAll" style="display:none">Show all effects</button><div id="pFx"></div></div>
+    <div id="pCenter"><div id="pHead"><div><div id="pName">–</div><div id="pInfo"></div><div id="pNext"></div></div><button id="pToggleAll" style="display:none">Show all effects</button></div><div id="pFaders"></div><div id="pFx"></div></div>
     <button id="pNextBtn" class="pbig" aria-label="Next patch">▶</button>
   </div>
 </div>
@@ -1418,7 +1420,7 @@ $("learn").onclick = $("dLearn").onclick = $("pLearn").onclick = () => setLearni
 
 // ---------- setlists and performance mode ----------
 // favorite parameters per pedal slot (stars in the detail view, max 6): preselected faders for new setlist entries
-const PPKEY = "ms70cdrp.perfparams.v1", MAXFADERS = 6;
+const PPKEY = "ms70cdrp.perfparams.v1", MAXFADERS = 8;
 let perfParams = {};
 try { perfParams = JSON.parse(localStorage.getItem(PPKEY) || "{}") || {}; } catch (e) { perfParams = {}; }
 const perfSel = slotNr => Array.isArray(perfParams[slotNr]) ? perfParams[slotNr] : [];
