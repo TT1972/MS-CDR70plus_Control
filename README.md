@@ -21,7 +21,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series), mad
 - Library (☰): keep patches on the device, back up all patches from the pedal, restore a whole backup or single patches, save `.zptc` and library files through the share sheet (e.g. to Files or Google Drive), import patch files or pasted text and try them on the pedal or write them to any slot. `.zptc` files are compatible with sym.bios.is.
 - MIDI controller mapping: assign knobs and buttons of a MIDI controller (e.g. Midi Fighter Twister) to sliders and ON/OFF with MIDI Learn, optionally with value feedback for LED rings.
 - **Favorites:** mark up to 8 parameters per patch with ☆ in the detail view and play them as big vertical faders (Fav. button).
-- **Performance mode** (Live): setlists of patches (repeats allowed), big previous/next buttons, next-patch preview, screen stays on; up to 8 big vertical faders chosen per setlist entry, with a switch to the full view; switch by Program Change from any MIDI device (each PC = next, or PC number = position) or by a mapped controller button/key.
+- **Performance mode** (Live): setlists of patches (repeats allowed, plus "Dry" entries that switch all effects off), big previous/next buttons, next-patch preview, screen stays on; up to 8 big vertical faders chosen per setlist entry, with a switch to the full view; switch by Program Change from any MIDI device (each PC = next, or PC number = position) or by a mapped controller button/key.
 - Copyable MIDI log and a session trace for troubleshooting.
 
 ## Quick start

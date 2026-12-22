@@ -1432,6 +1432,7 @@ try { Object.assign(pcCfg, JSON.parse(localStorage.getItem(PCKEY) || "{}")); } c
 if (!Array.isArray(setlists) || !setlists.length) setlists = [{ name: "Setlist 1", items: [] }];
 // setlist entry = { slot, faders: [{pos, pi, fx}] }; older versions stored plain slot numbers
 function normItem(x) {
+  if (x && x.dry === true) return { dry: true, faders: [] };
   if (Number.isInteger(x)) x = { slot: x, faders: perfSel(x) };
   if (!x || !Number.isInteger(x.slot) || x.slot < 0 || x.slot >= 1000) return null;
   const f = (Array.isArray(x.faders) ? x.faders : []).filter(y => y && Number.isInteger(y.pos) && Number.isInteger(y.pi) && Number.isInteger(y.fx));
@@ -1442,6 +1443,8 @@ setlists.forEach(l => { l.items = (Array.isArray(l.items) ? l.items : []).map(no
 if (!setlists.length) setlists = [{ name: "Setlist 1", items: [] }];
 const saveSets = () => { try { localStorage.setItem(SETKEY, JSON.stringify(setlists)); localStorage.setItem(PCKEY, JSON.stringify(pcCfg)); } catch (e) { status("Could not save the setlists on this device.", true); } };
 const curList = () => setlists[curSet] || setlists[0];
+const DRYLABEL = "Dry – all effects off";
+const itemLabel = it => it.dry ? DRYLABEL : slotLabel(it.slot);
 const slotLabel = n => String(n + 1).padStart(2, "0") + " " + (names[n] || "…");
 
 function drawSets() {
@@ -1455,8 +1458,8 @@ function drawSets() {
   if (!items.length) box.innerHTML = '<p class="note">Empty. Tap patches below to add them.</p>';
   items.forEach((it, i) => {
     const r = document.createElement("div"); r.className = "maprow";
-    const sp = document.createElement("span"); sp.textContent = (i + 1) + ".  " + slotLabel(it.slot);
-    const fd = document.createElement("button"); fd.className = "small" + (it.faders.length ? " on" : ""); fd.textContent = "Faders (" + it.faders.length + ")";
+    const sp = document.createElement("span"); sp.textContent = (i + 1) + ".  " + itemLabel(it);
+    const fd = document.createElement("button"); if (it.dry) fd.style.visibility = "hidden"; fd.className = "small" + (it.faders.length ? " on" : ""); fd.textContent = "Faders (" + it.faders.length + ")";
     fd.title = "Choose up to " + MAXFADERS + " big faders for this entry"; fd.onclick = () => openFaders(it);
     const up = document.createElement("button"); up.className = "small"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", "Move up");
     const dn = document.createElement("button"); dn.className = "small"; dn.textContent = "↓"; dn.disabled = i === items.length - 1; dn.setAttribute("aria-label", "Move down");
@@ -1467,6 +1470,14 @@ function drawSets() {
     r.append(sp, fd, up, dn, del); box.appendChild(r);
   });
   const g = $("setAdd"); g.innerHTML = "";
+  const dc = items.filter(x => x.dry).length;
+  const db = document.createElement("button"); db.className = "pcell" + (dc ? " inset" : "");
+  const dn1 = document.createElement("span"); dn1.className = "n"; dn1.textContent = "Dry" + (dc ? "  ✓" + (dc > 1 ? " " + dc + "×" : "") : "");
+  const dt = document.createElement("span"); dt.className = "t"; dt.textContent = "All effects off";
+  db.title = "Switches all effects of the patch before it off, without a patch change";
+  db.append(dn1, dt);
+  db.onclick = () => { items.push({ dry: true, faders: [] }); saveSets(); drawSets(); setToast("Added as no. " + items.length + ": " + DRYLABEL); };
+  g.appendChild(db);
   for (let i = 0; i < numPatches; i++) {
     const cnt = items.filter(x => x.slot === i).length;
     const b = document.createElement("button"); b.className = "pcell" + (cnt ? " inset" : "");
@@ -1609,7 +1620,16 @@ async function perfGo(i) {
   const items = curList().items;
   if (!perfOn || i < 0 || i >= items.length || i === perfIdx) return;
   perfIdx = i; perfShowAll = false; perfDraw();
-  if (items[i].slot !== curSlot() || !patch) await selectPatch(items[i].slot, true);
+  const it = items[i];
+  if (it.dry) {
+    // keep the patch that is loaded and switch all its effects off (like Bypass)
+    if (!patch) { status("Dry: no patch loaded, nothing to switch off.", true); return; }
+    if (solo) endSolo();
+    if (!bypassed) $("bypass").onclick();
+    perfDraw(); return;
+  }
+  if (it.slot === curSlot() && patch && bypassed) { $("bypass").onclick(); perfDraw(); return; }
+  if (it.slot !== curSlot() || !patch) await selectPatch(it.slot, true);
 }
 async function toggleStar(pos, pi) {
   if (!patch || !patch.effects[pos]) return;
@@ -1670,19 +1690,19 @@ function perfMark(el, kind) {
 }
 function perfDraw() {
   if (!perfOn) return;
-  const items = curList().items, i = perfIdx, slot = items[i].slot;
+  const items = curList().items, i = perfIdx, it = items[i], slot = it.dry ? curSlot() : it.slot;
   $("pTitle").textContent = curList().name + " · " + (i + 1) + " / " + items.length;
   $("pPrev").disabled = i <= 0; $("pNextBtn").disabled = i >= items.length - 1;
   perfMark($("pPrev"), "prev"); perfMark($("pNextBtn"), "next");
   const loaded = patch && slot === curSlot();
-  $("pName").textContent = loaded ? patch.name : (names[slot] || "…");
-  $("pInfo").textContent = "Slot " + (slot + 1) + " · patch " + (i + 1) + " of " + items.length;
+  $("pName").textContent = it.dry ? DRYLABEL : loaded ? patch.name : (names[slot] || "…");
+  $("pInfo").textContent = (it.dry ? "Effects of " + slotLabel(slot) + " switched off" : "Slot " + (slot + 1)) + " · patch " + (i + 1) + " of " + items.length;
   const nx = $("pNext"); nx.innerHTML = "";
-  if (i < items.length - 1) { nx.append("Next: "); const b = document.createElement("b"); b.textContent = slotLabel(items[i + 1].slot); nx.appendChild(b); }
+  if (i < items.length - 1) { nx.append("Next: "); const b = document.createElement("b"); b.textContent = itemLabel(items[i + 1]); nx.appendChild(b); }
   else nx.textContent = "End of setlist";
   const box = $("pFx"); box.innerHTML = "";
   const fb = $("pFaders"); fb.innerHTML = "";
-  const sel = loaded ? items[i].faders.filter(x => resolveSel(x) >= 0) : [];
+  const sel = loaded && !it.dry ? it.faders.filter(x => resolveSel(x) >= 0) : [];
   // faders and the full view replace each other; the button switches
   fb.style.display = sel.length && !perfShowAll ? "" : "none";
   $("pToggleAll").style.display = sel.length ? "" : "none";
