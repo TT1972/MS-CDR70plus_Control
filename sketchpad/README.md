@@ -47,6 +47,7 @@ Both are in the tempo sheet:
 
 - Two fingers always scroll and zoom.
 - Scroll past bar 1 to see an empty dark bar “−1”, which makes the first notes easier to grab. It cannot hold notes. |◀ hides it again.
+- **◀** and **▶** next to Oct + move the selected notes by one grid step, or by a 1/64 note when the grid is off.
 - Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
 ## Notes and chords
