@@ -1,18 +1,42 @@
 # MIDI Sketchpad
 
-A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniFreak and a Zoom MS-70CDR+, and finishing them in Bitwig Studio.
+A small touch recorder for MIDI and audio: sketch ideas on an iPad with an Arturia MiniFreak and a Zoom MS-70CDR+, and finish them in Bitwig Studio.
 
-**Page:** https://tt1972.github.io/MS-CDR70plus_Control/sketchpad/ (on iPad: open in the MIDIWeb Browser app)
+**Page:** https://tt1972.github.io/MS-CDR70plus_Control/sketchpad/ (on iPad: open in the [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617) app)
+
+## Setup
+1. Connect the MiniFreak and the MS-70CDR+ to the iPad via USB, for example through a docking station. For audio recording, also connect a USB audio interface such as the Zoom AMS-44.
+2. MiniFreak: Utility > MIDI > Program Change on. For a common tempo, set Utility > Sync > Clock Source to USB or Auto.
+3. MS-70CDR+: Auto Save off. Otherwise it may store a patch with its effects switched off.
+4. AMS-44: LOOPBACK off, mode MUSIC, Direct Monitor on. Without Direct Monitor you do not hear the MiniFreak.
+5. Open the page and allow MIDI access. The two dots at the top show whether the MiniFreak and the MS-70CDR+ are connected.
+6. If the click sounds late against the synth, use Settings > Calibrate.
 
 ## How it works
-- Several MIDI tracks, one synth. The **selected** track plays on the MiniFreak. All other tracks play with a simple built-in guide sound, so you hear the parts together. Once a track has an audio recording, that recording plays instead of the guide sound.
-- Each track stores a MiniFreak preset number and an MS-70CDR+ patch number. Selecting the track recalls both. Without a patch, all pedal effects are switched off and come back exactly as they were when you select a track with a patch. To prevent that, tick “Leave the pedal as it is” in the track's Sound sheet.
-- **●** records after a one bar count-in. With Loop on, every pass adds to the track. The velocity you play is recorded for each note. Pitch bend, controllers and aftertouch are recorded too.
-- Tap the “Bars” button next to Loop to set the loop length and start, or drag in the ruler. Tap the ruler to move the start position.
-- Tap the tempo to let the MiniFreak follow the app (MIDI clock, also while stopped), or to take over the MiniFreak's tempo.
+Several MIDI tracks, one synth. The **selected** track plays on the MiniFreak. All other tracks play their audio recording or, without one, a simple built-in guide sound.
+
+A typical way to work:
+1. Record a track with **●** and tidy it up in the piano roll.
+2. Store its sound on the MiniFreak and the pedal, and enter both numbers under **Sound**.
+3. Record it as audio with **Audio**.
+4. Add the next track. You now hear the first one with its real sound.
+5. Export everything to Bitwig.
+
+## Tracks and sounds
+- **M** mutes, **S** plays only this track. “+ Track” adds one.
+- **Sound** holds the name, the MiniFreak preset number, the MS-70CDR+ patch number and the guide sound. Selecting the track recalls preset and patch. Only the numbers are kept here, so store the sounds on the devices first.
+- Without a patch number, all pedal effects are switched off and come back exactly as they were when you select a track with a patch. To prevent that, tick “Leave the pedal as it is”.
+
+## Recording and playback
+- **●** records after a one bar count-in. With Loop on, every pass adds to the track. Velocity, pitch bend, controllers and aftertouch are recorded too.
+- Tap the “Bars” button next to Loop to set the loop length and start, or drag in the ruler. Tap the ruler to move the start position. **|◀** goes back to the start.
+- Tap the tempo to change tempo, length and beats per bar.
 - Settings > Stop at the end of the bar: playback and recording finish the current bar. Tap twice to stop at once.
-- “MS-70 ›” opens the pedal app, “DAW” brings you back. Playback stops, the project is saved, the undo history is lost.
-- The small arrow at the bottom right reloads the page, for example to get a new version. The project is kept, the undo history is lost.
+
+### Tempo sync with the MiniFreak
+Both are in the tempo sheet:
+- **MiniFreak follows this tempo** sends MIDI clock all the time, also while stopped.
+- **Use the MiniFreak's tempo** takes over the tempo of the synth. On the MiniFreak, Utility > Sync > Clock Send must be on, and its arpeggiator or sequencer must be running.
 
 ## Piano roll
 | Tool | One finger |
@@ -21,27 +45,37 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 | Draw | Tap to add, drag to set the length, tap a note to delete it |
 | Select | Drag a frame, tap notes to add or remove them |
 
-Two fingers always scroll and zoom. Scroll past bar 1 to see an empty dark bar “−1”, which makes the first notes easier to grab. It cannot hold notes. |◀ hides it again. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
+- Two fingers always scroll and zoom.
+- Scroll past bar 1 to see an empty dark bar “−1”, which makes the first notes easier to grab. It cannot hold notes. |◀ hides it again.
+- Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
 ## Notes and chords
-The bottom bar names the notes you play and the chord they form, for example “Am7  A2 C3 E3 G3”. During playback it shows the selected track, as long as you do not play yourself. Octaves follow Arturia's convention (middle C is C3), B is the German H. A slash marks a different lowest note: “C/E”. Several names can be right for the same notes, the lowest note decides then. Without a known chord, only the notes are shown.
+The bottom bar names the notes you play and the chord they form, for example “Am7  A2 C3 E3 G3”. During playback it shows the selected track, as long as you do not play yourself.
+- Octaves follow Arturia's convention (middle C is C3). B is the German H.
+- A slash marks a different lowest note: “C/E”.
+- Several names can be right for the same notes, the lowest note decides then. Without a known chord, only the notes are shown.
 
 ## Audio
-Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input (chosen automatically if its name contains AMS, Zoom or USB) until the sound has faded out, at most 6 seconds after the end.
-- Zoom AMS-44: LOOPBACK off, mode MUSIC.
-- An orange button marks a recording that no longer fits: notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
-- The input delay is corrected. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
-- Recordings are raised to the same peak level automatically. At the bottom, **Mixer** sets the volume of every recording, also during playback (up to +18 dB, peaks are rounded off softly). The Bitwig export carries the volume over, up to +6 dB.
-- Stay in the app while recording.
-- Recordings are kept in this browser only. They are part of the DAWproject export, not of the project file.
+Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input until the sound has faded out, at most 6 seconds after the end. The input is chosen automatically if its name contains AMS, Zoom or USB. Stay in the app while recording.
+- **Input delay:** it is corrected automatically. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
+- **Outdated recordings:** the Audio button turns orange when notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
+- **Level:** recordings are raised to the same peak level automatically.
 
-## Export
-- **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV). Bitwig Studio 5.0.9 or later opens it.
+### Mixer
+**Mixer** at the bottom sets the volume of every track that is not played by the MiniFreak, also during playback. Recordings go from −30 to +18 dB (peaks are rounded off softly), guide sounds up to +3.5 dB. “Play its audio instead” lets you hear the recording of the selected track as well.
+
+## Projects and export
+Tap the project name.
+- **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
-- **Project file**: backup. Projects are otherwise kept only in the browser on this device.
+- **Project file**: backup, without audio. The recordings can be made again from the notes.
 
-## Notes
-- Auto Save must be off on the pedal. Otherwise it may store a patch with its effects switched off.
-- Store your sound on the MiniFreak and the pedal first. Only the numbers are kept here.
-- On the MiniFreak, Utility > MIDI > Program Change must be on.
-- If the click sounds late against the synth, use Settings > Calibrate.
+Projects and recordings are kept only in the browser on this device. They are lost if the browser app is deleted or its data is cleared.
+
+## Good to know
+- “MS-70 ›” opens the [pedal app](../MANUAL.md), “DAW” there brings you back. Playback stops and the project is saved.
+- The arrow at the bottom right reloads the page to get a new version. The number below is the version. GitHub Pages can take up to 10 minutes to deliver an update.
+- Undo and redo work until you reload or leave the page.
+
+## Tested so far
+Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet.
