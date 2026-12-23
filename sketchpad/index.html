@@ -67,6 +67,8 @@
   .plist > div { display:flex; gap:8px; margin-bottom:8px; }
   .plist .open1 { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
+  .mx { border-left:4px solid var(--c); border-radius:3px; padding:2px 0 2px 12px; margin-bottom:14px; } .mx input { width:100%; min-height:36px; }
+  .mxt { display:flex; gap:10px; align-items:baseline; } .mxt small { color:var(--dim); flex:1; }
   .mt { height:10px; border-radius:5px; background:var(--card); overflow:hidden; margin-bottom:8px; }
   .mt i { display:block; height:100%; width:0; background:var(--fg); }
   .mt.lv i { background:var(--acc); }
@@ -75,7 +77,7 @@
     #mid { flex-direction:column; }
     #tracks { width:auto; flex-direction:row; border-right:0; border-bottom:1px solid var(--line); }
     .trk { width:228px; }
-    #add { flex:none; }
+    #add, #mix { flex:none; }
   }
 </style>
 </head>
@@ -120,9 +122,15 @@
   <div class="fld"><p id="aust" style="margin-top:0"></p><div class="r" style="margin-top:10px"><button class="go" id="aurec">Record this track</button><button id="auall"></button><button id="audel" class="danger">Delete audio</button></div>
     <p>The MiniFreak plays the track with its stored sound, the app records it. You then hear this recording while another track is selected.</p></div>
   <label class="chk"><input type="checkbox" id="auuse"> Play the audio also while this track is selected</label>
-  <div class="fld" style="margin-top:10px"><label class="lb" for="auvol">Volume of this track (audio and guide sound)</label><input type="range" id="auvol" min="0" max="1.5" step="0.01" style="width:100%"></div>
+  <div class="fld" style="margin-top:10px"><label class="lb" for="auvol">Volume of the recording: <span id="auvolt"></span></label><input type="range" id="auvol" min="-30" max="18" step="0.5" style="width:100%"><p id="aulev"></p></div>
   <div class="fld"><label class="lb" for="auin">Audio input</label><div class="r"><select id="auin"></select></div><p>On the AMS-44, LOOPBACK must be off and the mode set to MUSIC.</p></div>
   <div class="fld"><span class="lb">Input delay: <span id="aulat"></span></span><div class="r"><button data-il="-1">−1 ms</button><button data-il="1">+1 ms</button><button id="aumes">Measure</button></div><p>Raise it if recordings play late, lower it if they play early. For Measure, select a short, percussive sound without effects.</p></div>
+</div></div>
+
+<div class="overlay" id="ovMix"><div class="sheet">
+  <div class="shead"><h2>Mixer</h2><span class="r" style="display:flex;gap:8px"><button class="go" id="mxplay">Play / Stop</button><button data-close>Done</button></span></div>
+  <div id="mxl"></div>
+  <div class="fld"><p>The selected track plays on the MiniFreak, set its volume there or on the audio interface. Guide sounds go up to +3.5 dB.</p></div>
 </div></div>
 
 <div class="overlay" id="ovPrint" style="z-index:15"><div class="sheet" style="width:min(420px,100%)">
@@ -237,7 +245,7 @@ function sanitize(p) {
   q.bpm = num(p.bpm, 120, 30, 240); q.sig = Math.round(num(p.sig, 4, 2, 7)); q.bars = Math.round(num(p.bars, 8, 1, 256)); q.loop = !!p.loop;
   const len = q.bars * q.sig; q.ls = num(p.ls, 0, 0, len - 1); q.le = num(p.le, len, q.ls + 1, len);
   q.tracks = p.tracks.map((t, i) => Object.assign(newTrack(String(t.name || "Track").slice(0, 40), i), {
-    color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], mute: !!t.mute, solo: !!t.solo, keep: !!t.keep, vol: num(t.vol, 1, 0, 1.5), useAudio: !!t.useAudio,
+    color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], mute: !!t.mute, solo: !!t.solo, keep: !!t.keep, vol: num(t.vol, 1, 0, 8), useAudio: !!t.useAudio,
     audio: t.audio && /^[a-z0-9]+$/.test(t.audio.id) && [t.audio.a, t.audio.b, t.audio.bpm].every(Number.isFinite) ? { id: t.audio.id, a: t.audio.a, b: t.audio.b, bpm: t.audio.bpm, h: String(t.audio.h || "").slice(0, 20) } : null,
     guide: ["keys", "bass", "pluck", "pad"].includes(t.guide) ? t.guide : "keys",
     mf: Number.isInteger(t.mf) && t.mf >= 0 && t.mf < 512 ? t.mf : null,
@@ -342,7 +350,7 @@ const wait = ms => new Promise(r => { waits.set(++waitId, r); worker.postMessage
 worker.onmessage = e => { if (e.data === 0) tick(); else { const f = waits.get(e.data); waits.delete(e.data); if (f) f(); } };
 
 /* ===== audio: click and guide sounds ===== */
-let ac = null, bus = null, acOff = null;
+let ac = null, bus = null, takeBus = null, acOff = null;
 async function audioOn() {
   try {
     if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
@@ -350,7 +358,11 @@ async function audioOn() {
     if (!bus) newBus();
   } catch (e) { console.warn(e); }
 }
-function newBus() { if (bus) { try { bus.gain.setTargetAtTime(0, ac.currentTime, .01); const b = bus; setTimeout(() => b.disconnect(), 120); } catch (e) {} } bus = ac.createGain(); bus.connect(ac.destination); }
+function newBus() { if (bus) { try { bus.gain.setTargetAtTime(0, ac.currentTime, .01); const b = bus; setTimeout(() => b.disconnect(), 120); } catch (e) {} } bus = ac.createGain(); bus.connect(ac.destination);
+  // takes run through a soft clipper without delay: linear up to 0.8, never above 1
+  takeBus = ac.createGain(); takeBus.gain.value = 1 / 8; const w = ac.createWaveShaper(); w.curve = SOFT; takeBus.connect(w).connect(bus);
+}
+const SOFT = Float32Array.from({ length: 16385 }, (_, i) => { const x = (i / 8192 - 1) * 8, a = Math.abs(x); return a <= .8 ? x : Math.sign(x) * (.8 + .2 * Math.tanh((a - .8) / .2)); });
 function syncAudio() {
   if (!ac || ac.state !== "running") return;
   const o = performance.now() - ac.currentTime * 1000;
@@ -464,7 +476,7 @@ function schedule(s, a, b, end, perf) {
     if (!(audible(t) || mine && E.print) || take) return;
     for (const n of t.notes) if (n.t >= a && n.t < b && n._skip !== s.pass) {
       const d = Math.min(n.d, end - n.t);
-      if (mine) evs.push([n.t, 1, n, d]); else guideAt(perf(n.t), n, d * secs, t.guide, t.vol);
+      if (mine) evs.push([n.t, 1, n, d]); else guideAt(perf(n.t), n, d * secs, t.guide, Math.min(t.vol, 1.5));
     }
     if (mine) for (const c of t.ctl) if (c.t >= a && c.t < b && c._skip !== s.pass) evs.push([c.t, 0, c]);
   });
@@ -494,9 +506,14 @@ function db() {
   return dbP;
 }
 async function dbDo(mode, fn) { const d = await db(); return new Promise((ok, no) => { const tx = d.transaction("takes", mode), q = fn(tx.objectStore("takes")); tx.oncomplete = () => ok(q && q.result); tx.onerror = tx.onabort = () => no(tx.error || new Error("storage failed")); }); }
-function mkBuffer(pcm, sr) { const n = pcm.length >> 1, b = new AudioBuffer({ length: Math.max(1, n), numberOfChannels: 2, sampleRate: sr }), l = b.getChannelData(0), q = b.getChannelData(1); for (let i = 0; i < n; i++) { l[i] = pcm[2 * i] / 32768; q[i] = pcm[2 * i + 1] / 32768; } return b; }
+// Every take is raised or lowered to the same peak, so that a low input level does not matter
+const PEAK = .5;
+function mkBuffer(pcm, sr, pk) {
+  const n = pcm.length >> 1, b = new AudioBuffer({ length: Math.max(1, n), numberOfChannels: 2, sampleRate: sr }), l = b.getChannelData(0), q = b.getChannelData(1), m = maxAbs(pcm) / 32768, k = m > 0 ? Math.min(200, PEAK / m) / 32768 : 0;
+  for (let i = 0; i < n; i++) { l[i] = pcm[2 * i] * k; q[i] = pcm[2 * i + 1] * k; } b.pk = pk || m; return b;
+}
 async function loadTakes() {
-  const p = S; for (const t of p.tracks) if (t.audio && !takes.has(t.audio.id)) { const id = t.audio.id; try { const x = await dbDo("readonly", o => o.get(id)); if (S.id !== p.id) return; if (x) takes.set(id, mkBuffer(new Int16Array(x.pcm), x.sr)); } catch (e) { console.warn(e); } }
+  const p = S; for (const t of p.tracks) if (t.audio && !takes.has(t.audio.id)) { const id = t.audio.id; try { const x = await dbDo("readonly", o => o.get(id)); if (S.id !== p.id) return; if (x) takes.set(id, mkBuffer(new Int16Array(x.pcm), x.sr, x.pk)); } catch (e) { console.warn(e); } }
   if (S && S.id === p.id) tracks();
 }
 // Removes takes that no stored project uses. Skipped if any project cannot be read.
@@ -517,7 +534,7 @@ function playTakes(s) {
     if (!playsTake(t)) return; const buf = takes.get(t.audio.id), spb = 60 / S.bpm; let at = ideal + Math.max(0, t.audio.a - s.song) * spb, off = Math.max(0, s.song - t.audio.a) * spb;
     if (at < now) { off += now - at; at = now; } if (off >= buf.duration) return;
     const src = ac.createBufferSource(), f = ac.createGain(), g = ac.createGain(), x = { src, f, g, tid: t.id, b: t.audio.b }; src.buffer = buf; src.onended = () => { x.done = true; g.disconnect(); };
-    g.gain.value = audible(t) && !live(t, i) ? t.vol : 0; f.gain.setValueAtTime(off > 0 ? 0 : 1, at); if (off > 0) f.gain.linearRampToValueAtTime(1, at + .004); src.connect(f).connect(g).connect(bus); src.start(at, off); E.src.push(x);
+    g.gain.value = audible(t) && !live(t, i) ? t.vol : 0; f.gain.setValueAtTime(off > 0 ? 0 : 1, at); if (off > 0) f.gain.linearRampToValueAtTime(1, at + .004); src.connect(f).connect(g).connect(takeBus); src.start(at, off); E.src.push(x);
   });
 }
 
@@ -567,9 +584,10 @@ async function printOne() {
     await c.stop(); done = true; if (c.clock.length < 10) throw new Error("The audio clock did not run. Please try again.");
     const i0 = c.at(first + cfg.inLat), main = Math.round((b - a) * 60 / bpm * c.sr); let i1 = c.L.length; while (i1 > i0 + main && Math.abs(c.L[i1 - 1]) < .0012 && Math.abs(c.R[i1 - 1]) < .0012) i1--;
     i1 = Math.min(c.L.length, i1 + Math.round(.05 * c.sr)); const n = Math.max(1, i1 - i0), pcm = new Int16Array(n * 2), fade = Math.min(n, Math.round(.05 * c.sr)); let peak = 0;
-    for (let i = 0; i < n; i++) { const k = i0 + i, f = i > n - fade ? (n - i) / fade : 1; [c.L[k] || 0, c.R[k] || 0].forEach((v, q) => { if (Math.abs(v) > peak) peak = Math.abs(v); pcm[2 * i + q] = Math.round(clamp(v * f, -1, .99997) * 32768); }); }
+    for (let k = Math.max(0, i0); k < i0 + n; k++) peak = Math.max(peak, Math.abs(c.L[k] || 0), Math.abs(c.R[k] || 0));
+    for (let i = 0; i < n; i++) { const k = i0 + i, f = i > n - fade ? (n - i) / fade : 1; [c.L[k] || 0, c.R[k] || 0].forEach((v, q) => { pcm[2 * i + q] = Math.round(v * f * PEAK / (peak || 1) * 32768); }); }
     if (peak < .003) throw new Error("No signal arrived. Check the audio input, the MIDI channel and the level.");
-    const id = uid(); await dbDo("readwrite", o => o.put({ pcm: pcm.buffer, sr: c.sr }, id)); takes.set(id, mkBuffer(pcm, c.sr)); snap(); t.audio = { id, a, b, bpm, h }; changed();
+    const id = uid(); await dbDo("readwrite", o => o.put({ pcm: pcm.buffer, sr: c.sr, pk: peak }, id)); takes.set(id, mkBuffer(pcm, c.sr, peak)); snap(); t.audio = { id, a, b, bpm, h }; changed();
     return { clip: peak >= .999, gap: c.gaps.some(g => g[1] > i0 && g[0] < i1) };
   } finally { stop(); if (!done) await c.stop(); }
 }
@@ -849,6 +867,7 @@ function tracks() {
     const st = takeState(t); mk("Audio", st === "ok", "a" + (st === "old" || st === "tempo" ? " old" : ""), () => { pickTrack(i); audioSheet(); openO("ovAudio"); }, "Audio of " + t.name + ({ ok: ", recorded", old: ", outdated", tempo: ", recorded at another tempo" }[st] || "")); d.append(a, b, r); box.append(d);
   });
   const add = document.createElement("button"); add.id = "add"; add.textContent = "+ Track"; add.onclick = () => { snap(); S.tracks.push(newTrack("Track " + (S.tracks.length + 1), S.tracks.length)); pickTrack(S.tracks.length - 1); changed(); }; box.append(add);
+  const mx = document.createElement("button"); mx.id = "mix"; mx.textContent = "Mixer"; mx.onclick = () => { mixer(); openO("ovMix"); }; box.append(mx);
 }
 function pickTrack(i) {
   if (printing) return;
@@ -924,16 +943,32 @@ $("tdup").onclick = () => { if (!noRec()) return; snap(); const c = JSON.parse(J
 $("tclrn").onclick = () => { if (!noRec()) return; edit(() => { cur().notes = []; sel.clear(); }); toast("Notes cleared. Undo brings them back."); }; $("tclrc").onclick = () => { if (!noRec()) return; const n = cur().ctl.length; edit(() => { cur().ctl = []; }); toast(n + " controller events cleared"); };
 $("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toast("A project needs at least one track."); return; } snap(); S.tracks.splice(S.cur, 1); S.cur = Math.min(S.cur, S.tracks.length - 1); sel.clear(); $("ovTrack").classList.remove("open"); changed(); draw(); recall(true); toast("Track deleted. Undo brings it back."); };
 
+/* mixer */
+const db20 = v => (20 * Math.log10(Math.max(v, 1e-6))).toFixed(0).replace("-", "−");
+function volUI(t, r, l) { const d = t.vol > 0 ? 20 * Math.log10(t.vol) : -30; r.value = d; l.textContent = d <= -30 ? "off" : (d > .05 ? "+" : d < -.05 ? "−" : "") + Math.abs(d).toFixed(1) + " dB"; }
+function setVol(t, r, l) { const d = +r.value; t.vol = d <= -30 ? 0 : 10 ** (d / 20); volUI(t, r, l); gains(); changed(); }
+function mixer() {
+  const box = $("mxl"); box.textContent = "";
+  S.tracks.forEach((t, i) => {
+    const el = (g, c, x) => { const e = document.createElement(g); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, d = el("div", "mx"), top = el("div", "mxt"), l = el("span"), r = el("input"); d.style.setProperty("--c", t.color);
+    top.append(el("b", "", t.name), el("small", "", live(t, i) ? "plays on the MiniFreak" : playsTake(t) ? "audio" : t.notes.length ? "guide sound" : "empty"), l);
+    r.type = "range"; r.min = -30; r.max = 18; r.step = .5; r.setAttribute("aria-label", "Volume of " + t.name); r.oninput = () => setVol(t, r, l); volUI(t, r, l);
+    d.append(top, r); box.append(d);
+    if (live(t, i)) { r.disabled = true; if (hasTake(t)) { const b = el("button", "", "Play its audio instead"); b.onclick = () => { stop(); t.useAudio = true; changed(); mixer(); }; d.append(b); } }
+  });
+}
+$("mxplay").onclick = () => $("play").click();
+
 /* audio sheet */
 const stale = () => S.tracks.filter(t => t.notes.length && takeState(t) !== "ok");
 function inputMenu(now) { const s = $("auin"); s.textContent = ""; inputs.forEach((d, i) => s.add(new Option(d.label || "Input " + (i + 1), d.label))); const pick = now || inputs.find(d => d.label === cfg.inDev) || inputs.find(d => /ams|zoom|usb/i.test(d.label)); if (!inputs.length || !pick) s.add(new Option("Chosen at the first recording", "")); s.value = pick ? pick.label : ""; }
 function audioSheet() {
   const t = cur(), st = takeState(t), n = stale().length; $("auh").textContent = "Audio: " + t.name; $("aust").textContent = { none: "No recording yet. The guide sound plays instead while another track is selected.", ok: "The recording is up to date.", old: "Notes or sound have changed since the recording.", tempo: hasTake(t) ? `Recorded at ${+t.audio.bpm.toFixed(1)} BPM. At another tempo the guide sound plays instead.` : "" }[st];
-  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !t.notes.length; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !t.audio; $("auuse").checked = t.useAudio; $("auvol").value = t.vol; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
+  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !t.notes.length; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !t.audio; $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(t.audio.id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer below the track list.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
 }
 $("aurec").onclick = () => printTracks([cur()]); $("auall").onclick = () => printTracks(stale()); $("prc").onclick = cancelPrint; $("aumes").onclick = measureInput;
 $("audel").onclick = () => { if (!noRec()) return; stop(); snap(); cur().audio = null; changed(); tracks(); audioSheet(); toast("Recording removed. Undo brings it back."); };
-$("auuse").onchange = () => { stop(); cur().useAudio = $("auuse").checked; changed(); }; $("auvol").oninput = () => { cur().vol = +$("auvol").value; gains(); changed(); };
+$("auuse").onchange = () => { stop(); cur().useAudio = $("auuse").checked; changed(); }; $("auvol").oninput = () => { setVol(cur(), $("auvol"), $("auvolt")); };
 $("auin").onchange = () => { cfg.inDev = $("auin").value; saveCfg(); }; document.querySelectorAll("[data-il]").forEach(b => b.onclick = () => { cfg.inLat = clamp(cfg.inLat + +b.dataset.il, 0, 300); saveCfg(); audioSheet(); toast("Applies to new recordings"); });
 
 /* settings sheet */
@@ -984,7 +1019,7 @@ function dawproject() {
   let id = 0; const I = () => `id="id${id++}"`, f = v => v.toFixed(6), len = songLen(), used = S.tracks.filter(t => t.notes.length || t.ctl.length), auds = cfg.exAudio === false ? [] : S.tracks.filter(playsTake), files = [], trs = used.length ? used : S.tracks, ids = trs.map((_, i) => "t" + i), out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', '<Project version="1.0">', '<Application name="MIDI Sketchpad" version="1.0"/>', "<Transport>", `<Tempo max="666.000000" min="20.000000" unit="bpm" value="${f(S.bpm)}" ${I()} name="Tempo"/>`, `<TimeSignature denominator="4" numerator="${S.sig}" ${I()}/>`, "</Transport>", "<Structure>"];
   const chn = (role, mute, dest, cid) => `<Channel audioChannels="2" ${dest}role="${role}" solo="false" id="${cid}"><Mute value="${mute}" ${I()} name="Mute"/><Pan max="1.000000" min="0.000000" unit="normalized" value="0.500000" ${I()} name="Pan"/><Volume max="2.000000" min="0.000000" unit="linear" value="1.000000" ${I()} name="Volume"/></Channel>`;
   trs.forEach((t, i) => out.push(`<Track contentType="notes" loaded="true" id="${ids[i]}" name="${esc(t.name)}" color="${t.color}" comment="${esc(soundText(t))}">${chn("regular", t.mute, 'destination="master" ', "c" + i)}</Track>`));
-  auds.forEach((t, i) => out.push(`<Track contentType="audio" loaded="true" id="a${i}" name="${esc(t.name)} (audio)" color="${t.color}">${chn("regular", false, 'destination="master" ', "ac" + i).replace('unit="linear" value="1.000000"', `unit="linear" value="${t.vol.toFixed(6)}"`)}</Track>`));
+  auds.forEach((t, i) => out.push(`<Track contentType="audio" loaded="true" id="a${i}" name="${esc(t.name)} (audio)" color="${t.color}">${chn("regular", false, 'destination="master" ', "ac" + i).replace('unit="linear" value="1.000000"', `unit="linear" value="${Math.min(2, t.vol).toFixed(6)}"`)}</Track>`));
   out.push(`<Track contentType="audio notes" loaded="true" id="mt" name="Master">${chn("master", false, "", "master")}</Track>`, "</Structure>", `<Arrangement ${I()}>`, `<Lanes timeUnit="beats" ${I()}>`);
   trs.forEach((t, i) => {
     out.push(`<Lanes track="${ids[i]}" ${I()}><Clips ${I()}><Clip time="0.0" duration="${f(len)}" playStart="0.0" name="${esc(t.name + " (" + soundText(t) + ")")}">`);
