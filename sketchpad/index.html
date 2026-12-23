@@ -28,8 +28,8 @@
   #pos { font-size:20px; font-variant-numeric:tabular-nums; min-width:72px; text-align:center; }
   #proj { flex:1 1 90px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   #dots { display:flex; gap:10px; font-size:13px; color:var(--dim); }
-  #dots span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--err); margin-right:5px; }
-  #dots span.ok::before { background:var(--acc); }
+  #dots span::before, #dZM::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--err); margin-right:5px; }
+  #dots span.ok::before, #dZM.ok::before { background:var(--acc); }
 
   #mid { flex:1; display:flex; min-height:0; }
   #tracks { width:236px; flex:none; overflow:auto; border-right:1px solid var(--line); padding:8px; display:flex; flex-direction:column; gap:8px; }
@@ -80,11 +80,12 @@
   <div id="pos">1.1</div>
   <button id="tempo">120 BPM</button>
   <button id="click">Click</button>
-  <button id="loop">Loop</button>
+  <button id="loop">Loop</button><button id="looplen" aria-label="Loop length"></button>
   <button id="undo" aria-label="Undo">↶</button>
   <button id="redo" aria-label="Redo">↷</button>
   <button id="proj"></button>
-  <div id="dots"><span id="dMF">MiniFreak</span><span id="dZM">MS-70</span></div>
+  <div id="dots"><span id="dMF">MiniFreak</span></div>
+  <button id="fxapp" aria-label="Open the MS-70 pedal app"><span id="dZM">MS-70 ›</span></button>
   <button id="set">Settings</button>
 </div>
 <div id="mid">
@@ -107,9 +108,18 @@
 </div>
 <div id="msg" role="status"></div>
 
+<div class="overlay" id="ovLoop"><div class="sheet">
+  <div class="shead"><h2>Loop</h2><button data-close>Done</button></div>
+  <div class="fld"><label class="lb" for="llen">Length (bars)</label><div class="r"><button data-ll="1">1</button><button data-ll="2">2</button><button data-ll="4">4</button><button data-ll="8">8</button><button data-ll="16">16</button><button id="lall">Whole project</button></div>
+    <div class="r" style="margin-top:8px"><button data-ld="-1">−</button><input type="number" id="llen" min="0.25" max="256" step="any" inputmode="decimal"><button data-ld="1">+</button></div></div>
+  <div class="fld"><label class="lb" for="lstart">Starts at bar</label><div class="r"><button data-ls="-1">−</button><input type="number" id="lstart" min="1" max="256" inputmode="numeric"><button data-ls="1">+</button></div><p id="linfo"></p><p>You can also drag across the ruler above the notes.</p></div>
+</div></div>
+
 <div class="overlay" id="ovTempo"><div class="sheet">
   <div class="shead"><h2>Tempo and length</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="bpm">Tempo (BPM)</label><div class="r"><button data-bpm="-1">−</button><input type="number" id="bpm" min="30" max="240" step="0.1" inputmode="decimal"><button data-bpm="1">+</button><button id="tap">Tap</button></div></div>
+  <div class="fld"><span class="lb">MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> MiniFreak follows this tempo</label><p>Sends MIDI clock while playing. On the MiniFreak, set Utility &gt; Sync &gt; Clock Source to USB or Auto. If its sequencer or arpeggiator starts by itself, turn off Transport Receive there.</p>
+    <div class="r" style="margin-top:10px"><button id="mftempo"></button></div><p id="mfthint"></p></div>
   <div class="fld"><label class="lb" for="bars">Length (bars)</label><div class="r"><button data-bars="-1">−</button><input type="number" id="bars" min="1" max="256" inputmode="numeric"><button data-bars="1">+</button></div><p>With Loop off, recording extends the length automatically.</p></div>
   <div class="fld"><label class="lb" for="sig">Beats per bar</label><div class="r"><select id="sig"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div></div>
 </div></div>
@@ -119,7 +129,7 @@
   <div class="fld"><label class="lb" for="tname">Name</label><input type="text" id="tname" maxlength="40" autocomplete="off"></div>
   <div class="fld"><label class="lb" for="mfnum">MiniFreak preset (1–512)</label><div class="r"><button data-mf="-1">−</button><input type="number" id="mfnum" min="1" max="512" inputmode="numeric" placeholder="none"><button data-mf="1">+</button><button id="mfuse"></button><button id="mfclr">Clear</button></div>
     <p>Save your sound to a preset on the MiniFreak first. Only the preset number is stored here. On the MiniFreak, Utility &gt; MIDI &gt; Program Change must be on.</p></div>
-  <div class="fld"><label class="lb" for="zmnum">MS-70CDR+ patch (1–<span id="zmmax">100</span>)</label><div class="r"><button data-zm="-1">−</button><input type="number" id="zmnum" min="1" max="100" inputmode="numeric" placeholder="none"><button data-zm="1">+</button><button id="zmuse"></button><button id="zmclr">Clear</button></div><p id="zmname"></p></div>
+  <div class="fld"><label class="lb" for="zmnum">MS-70CDR+ patch (1–<span id="zmmax">100</span>)</label><div class="r"><button data-zm="-1">−</button><input type="number" id="zmnum" min="1" max="100" inputmode="numeric" placeholder="none"><button data-zm="1">+</button><button id="zmuse"></button><button id="zmclr">Clear</button></div><p id="zmname"></p><label class="chk" id="keepw"><input type="checkbox" id="keep"> Leave the pedal as it is</label></div>
   <div class="fld"><label class="lb" for="guide">Guide sound, heard while another track is selected</label><div class="r"><select id="guide"><option value="keys">Keys</option><option value="bass">Bass</option><option value="pluck">Pluck</option><option value="pad">Pad</option></select></div></div>
   <div class="fld"><div class="r"><button id="tdup">Duplicate track</button><button id="tclrc">Clear controllers</button><button id="tclrn" class="danger">Clear notes</button><button id="tdel" class="danger">Delete track</button></div></div>
 </div></div>
@@ -140,7 +150,6 @@
   <div class="fld"><label class="lb" for="recq">Quantize while recording</label><div class="r"><select id="recq"></select></div></div>
   <label class="chk"><input type="checkbox" id="sCount"> One bar count-in before recording</label>
   <label class="chk"><input type="checkbox" id="sRecall"> Send preset and patch when a track is selected</label>
-  <label class="chk"><input type="checkbox" id="sClock"> Send MIDI clock to the synth</label>
   <label class="chk"><input type="checkbox" id="sDirect"> Send notes at the last moment (only if the timing is off)</label>
   <div class="fld" style="margin-top:10px"><label class="lb" for="vClick">Click volume</label><input type="range" id="vClick" min="0" max="1" step="0.01" style="width:100%"></div>
   <div class="fld"><label class="lb" for="vGuide">Guide volume</label><input type="range" id="vGuide" min="0" max="1" step="0.01" style="width:100%"></div>
@@ -174,7 +183,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return 
 const cfg = Object.assign({ out: "", inp: "", ch: 0, recq: 0, count: true, recall: true, clock: false, direct: false, vClick: .6, vGuide: .5, lat: null, grid: 5, strength: 1, click: true, last: "" }, lsGet("sketch.settings.v1", {}));
 const saveCfg = () => lsSet("sketch.settings.v1", cfg);
 let S, sel = new Set(), past = [], future = [], saveT, dirty = false;
-const newTrack = (n, i) => ({ id: uid(), name: n, color: COLORS[i % COLORS.length], notes: [], ctl: [], mf: null, zm: null, mute: false, solo: false, guide: "keys" });
+const newTrack = (n, i) => ({ id: uid(), name: n, color: COLORS[i % COLORS.length], notes: [], ctl: [], mf: null, zm: null, keep: false, mute: false, solo: false, guide: "keys" });
 const newProject = name => ({ v: 1, id: uid(), name, bpm: 120, sig: 4, bars: 8, loop: true, ls: 0, le: 16, cur: 0, tracks: [newTrack("Track 1", 0)] });
 const songLen = () => S.bars * S.sig;
 const cur = () => S.tracks[S.cur];
@@ -187,7 +196,7 @@ function saveNow() {
   if (cfg.last !== S.id) { cfg.last = S.id; saveCfg(); }
 }
 function changed() { dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 500); need = true; }
-addEventListener("pagehide", saveNow); document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+addEventListener("pagehide", () => { stop(); dryOff(); saveNow(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
 // Undo keeps whole snapshots, sketches are small
 function snap() { past.push(clean()); if (past.length > 60) past.shift(); future = []; undoBtns(); }
 function undoBtns() { $("undo").disabled = !past.length; $("redo").disabled = !future.length; }
@@ -204,7 +213,7 @@ function sanitize(p) {
   q.bpm = num(p.bpm, 120, 30, 240); q.sig = Math.round(num(p.sig, 4, 2, 7)); q.bars = Math.round(num(p.bars, 8, 1, 256)); q.loop = !!p.loop;
   const len = q.bars * q.sig; q.ls = num(p.ls, 0, 0, len - 1); q.le = num(p.le, len, q.ls + 1, len);
   q.tracks = p.tracks.map((t, i) => Object.assign(newTrack(String(t.name || "Track").slice(0, 40), i), {
-    color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], mute: !!t.mute, solo: !!t.solo,
+    color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], mute: !!t.mute, solo: !!t.solo, keep: !!t.keep,
     guide: ["keys", "bass", "pluck", "pad"].includes(t.guide) ? t.guide : "keys",
     mf: Number.isInteger(t.mf) && t.mf >= 0 && t.mf < 512 ? t.mf : null,
     zm: t.zm && Number.isInteger(t.zm.slot) && t.zm.slot >= 0 && t.zm.slot < 16384 ? { slot: t.zm.slot, name: String(t.zm.name || "").slice(0, 20) } : null,
@@ -222,7 +231,7 @@ function useProject(p) {
 /* ===== MIDI ===== */
 let midi = null, mfOut = null, mfIn = null, zmOut = null, zmIn = null;
 let bankIn = 0, mfNow = null;                       // last preset the MiniFreak reported or was sent
-const Z = { id: null, per: 10, num: 100, bank: 0, prog: null, name: "", t: 0 };
+const Z = { id: null, per: 10, num: 100, bank: 0, prog: null, name: "", t: 0, fx: null, dry: null, want: false };   // fx: effects that are on, dry: effects switched off by us
 const each = (m, f) => m && m.forEach(p => { if (p.state !== "disconnected") f(p); });
 async function connect() {
   if (!navigator.requestMIDIAccess) { $("midimsg").textContent = "This browser has no Web MIDI. On iPad, use the MIDIWeb Browser app."; return; }
@@ -238,7 +247,7 @@ function ports() {
   if (oldIn && oldIn !== mfIn && oldIn !== zmIn) oldIn.onmidimessage = null;
   if (mfIn) mfIn.onmidimessage = onKeys;
   if (zmIn && zmOut) { if (zmIn !== oldZ || Z.id === null) { zmIn.onmidimessage = onZoom; Z.id = null; send(zmOut, [0xF0, 0x7E, 0x7F, 6, 1, 0xF7]); } }
-  else { Z.id = null; Z.prog = null; }
+  else { Z.id = null; Z.prog = null; fresh(); }
   const fill = (id, map, now) => { const s = $(id); s.textContent = ""; each(map, p => s.add(new Option(p.name, p.name))); if (!now) s.add(new Option("none", "")); s.value = now ? now.name : ""; };
   fill("selOut", midi.outputs, mfOut); fill("selIn", midi.inputs, mfIn);
   $("midimsg").textContent = "Connected."; heads();
@@ -255,14 +264,26 @@ function synth(bytes, at) {
 function sendPreset(n) { send(mfOut, [0xB0 | ch(), 0, n >> 7]); send(mfOut, [0xC0 | ch(), n & 127]); mfNow = n; }
 function sendPatch(slot) {
   if (Z.id === null) return;
-  Z.bank = Math.floor(slot / Z.per); Z.prog = slot % Z.per; Z.name = "";
+  Z.bank = Math.floor(slot / Z.per); Z.prog = slot % Z.per; Z.name = ""; fresh();
   send(zmOut, [0xB0, 0, 0]); send(zmOut, [0xB0, 0x20, Z.bank]); send(zmOut, [0xC0, Z.prog]); askName();
 }
 const zslot = () => Z.id === null || Z.prog === null ? null : Z.bank * Z.per + Z.prog;
-function recall() {
+const fresh = () => { Z.fx = null; Z.dry = null; Z.want = false; };
+const setFx = (slot, on) => zoom([0x64, 0x20, 0, slot, 0, on ? 1 : 0, 0, 0, 0, 0]);
+// Switches off the effects that are on, like Bypass in the pedal app. Waits if the patch has not been read yet.
+function dryOn() {
+  if (Z.id === null || Z.dry) return; if (!Z.fx) { Z.want = true; return; }
+  Z.want = false; Z.dry = Z.fx; Z.fx = []; Z.dry.forEach(i => setFx(i, false));
+}
+function dryOff() { Z.want = false; if (Z.id === null || !Z.dry) return; Z.fx = Z.dry; Z.dry = null; Z.fx.forEach(i => setFx(i, true)); }
+function pedal(t, dry) {
+  if (t.zm) { if (t.zm.slot !== zslot() || !Z.dry && Z.fx && !Z.fx.length) sendPatch(t.zm.slot); else dryOff(); }
+  else if (t.keep) dryOff(); else if (dry) dryOn();
+}
+function recall(dry) {
   if (!cfg.recall || !midi) return; const t = cur();
   if (t.mf !== null && t.mf !== mfNow) sendPreset(t.mf);
-  if (t.zm && t.zm.slot !== zslot()) sendPatch(t.zm.slot);
+  pedal(t, dry);
 }
 const zoom = b => send(zmOut, [0xF0, 0x52, 0, Z.id, ...b, 0xF7]);
 function askName() { clearTimeout(Z.t); Z.t = setTimeout(() => { if (Z.id !== null) zoom([0x64, 0x13]); }, 250); }
@@ -270,12 +291,17 @@ function onZoom(ev) {
   const d = ev.data, st = d[0] & 0xF0;
   if (d[0] === 0xF0 && d[1] === 0x7E && d[3] === 6 && d[4] === 2 && d[5] === 0x52) { Z.id = d[6]; zoom([0x50]); zoom([0x44]); zoom([0x33]); heads(); return; }
   if (st === 0xB0 && d[1] === 0x20) { Z.bank = d[2]; return; }
-  if (st === 0xC0) { Z.prog = d[1]; Z.name = ""; askName(); heads(); return; }
+  if (st === 0xC0) { Z.prog = d[1]; Z.name = ""; const w = Z.want; fresh(); Z.want = w; askName(); heads(); return; }
   if (d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== Z.id) return;
   if (d[4] === 0x43 && d.length > 13) { Z.num = d[5] + (d[6] << 7) || 100; Z.per = d[11] + (d[12] << 7) || 10; }
-  if (d[4] === 0x64 && d[5] === 0x12) { Z.name = patchName(unpack(d, 9, d.length - 2)); const t = cur(); if (t.zm && t.zm.slot === zslot() && Z.name && t.zm.name !== Z.name) { t.zm.name = Z.name; changed(); tracks(); } heads(); }
+  if (d[4] === 0x64 && d[5] === 0x12) { const raw = unpack(d, 9, d.length - 2); Z.name = patchName(raw); if (!Z.dry) { Z.fx = patchFx(raw); if (Z.want) dryOn(); } const t = cur(); if (t.zm && t.zm.slot === zslot() && Z.name && t.zm.name !== Z.name) { t.zm.name = Z.name; changed(); tracks(); } heads(); }
 }
 function unpack(s, a, b) { const o = []; let hi = 0; for (let i = a; i <= b; i++) { const bit = 7 - (i - a) % 8; if (bit === 7) hi = s[i]; else o.push(s[i] + (((hi >> bit) & 1) << 7)); } return o; }
+function patchFx(p) {            // indexes of the effects that are switched on
+  const i32 = o => (p[o] | p[o + 1] << 8 | p[o + 2] << 16 | p[o + 3] << 24) >>> 0, n = i32(12), on = [];
+  for (let o = 36 + n * 4; o + 8 <= p.length; o += 8 + i32(o + 4)) if (String.fromCharCode(p[o], p[o + 1], p[o + 2], p[o + 3]) === "EDTB") { for (let k = 0; k < n; k++) { const v = i32(o + 8 + k * 24); if (v & 1 && v >>> 1 & 0x1FFFFFFF) on.push(k); } break; }
+  return on;
+}
 function patchName(p) {
   const i32 = o => (p[o] | p[o + 1] << 8 | p[o + 2] << 16 | p[o + 3] << 24) >>> 0;
   const str = (o, n) => { let s = ""; for (let i = 0; i < n && o + i < p.length; i++) if (p[o + i]) s += String.fromCharCode(p[o + i]); return s.trim(); };
@@ -423,9 +449,12 @@ function schedule(s, a, b, end, perf) {
 }
 
 /* ===== recording ===== */
+let clk = [];                                       // clock ticks from the synth, 24 per beat
+const clkBpm = () => { const n = clk.length; if (n < 25 || performance.now() - clk[n - 1] > 1000) return null; const v = Math.round(600000 * (n - 1) / 24 / (clk[n - 1] - clk[0])) / 10, w = Math.round(v); return Math.abs(v - w) <= .15 ? w : v; };
 function onKeys(ev) {
-  const d = ev.data, st = d[0] & 0xF0; if (d[0] >= 0xF0) return;
-  const now = performance.now(), ts = ev.timeStamp, t = ts > 0 && Math.abs(now - ts) < 100 ? ts : now;
+  const d = ev.data, st = d[0] & 0xF0, now = performance.now(), ts = ev.timeStamp, t = ts > 0 && Math.abs(now - ts) < 100 ? ts : now;
+  if (d[0] === 0xF8 && !(E.on && cfg.clock)) { if (clk.length && t - clk[clk.length - 1] > 300) clk = []; clk.push(t); if (clk.length > 97) clk.shift(); }
+  if (d[0] >= 0xF0) return;
   if (mfOut && mfIn && mfIn.name !== mfOut.name && st !== 0xC0) send(mfOut, [st | ch(), ...d.slice(1)]);
   if (st === 0xB0 && d[1] === 0) { bankIn = d[2]; return; }
   if (st === 0xC0) { mfNow = bankIn * 128 + d[1]; heads(); tracks(); return; }
@@ -448,9 +477,9 @@ function noteStart(p, v, t) {
 }
 function noteEnd(p, t) {
   const o = E.open.get(p); if (!o) return; E.open.delete(p);
-  const q = cfg.recq, inLoop = S.loop && o.b < S.le && o.b >= S.ls, end = inLoop ? S.le : songLen();
+  const q = cfg.recq, looped = S.loop && o.b < S.le && o.b >= S.ls, end = looped ? S.le : songLen();
   let b = q ? Math.round(o.b / q) * q : o.b, skip = o.pass;
-  if (b >= end - 1e-6) { if (inLoop) { b = S.ls; skip++; } else b = end - (q || MIN); }
+  if (b >= end - 1e-6) { if (looped) { b = S.ls; skip++; } else b = end - (q || MIN); }
   b = Math.max(0, r960(b));
   const d = clamp((t - o.t) / (60000 / o.bpm), MIN, end - b);
   o.tr.notes.push({ t: b, d: r960(d) || MIN, p, v: o.v, _skip: skip }); changed();
@@ -609,6 +638,7 @@ function up(e) {
   if (!pts.delete(e.pointerId)) return; if (pinch) { if (pts.size === 0) pinch = null; return; }
   if (!op) return; const o = op; op = null; need = true;
   if (e.type === "pointercancel") { op = o; cancelOp(); return; }
+  if (o.kind === "ruler" && o.moved) inLoop();
   if (o.kind === "lasso") {
     if (o.moved) { const a = xb(Math.min(o.x, o.cx)), b = xb(Math.max(o.x, o.cx)), hi = yp(Math.min(o.y, o.cy)), lo = yp(Math.max(o.y, o.cy)); for (const n of cur().notes) if (n.t < b && n.t + n.d > a && n.p >= lo && n.p <= hi) sel.add(n); } else sel.clear();
   } else if (!o.moved) {
@@ -656,10 +686,10 @@ function buttons() {
 }
 function top1() {
   $("play").textContent = E.on ? "■" : "▶"; $("play").setAttribute("aria-label", E.on ? "Stop" : "Play"); $("rec").classList.toggle("on", E.rec);
-  $("click").classList.toggle("on", cfg.click); $("loop").classList.toggle("on", S.loop); $("tempo").textContent = `${+S.bpm.toFixed(1)} BPM`; $("proj").textContent = S.name;
+  $("click").classList.toggle("on", cfg.click); $("loop").classList.toggle("on", S.loop); $("looplen").textContent = loopText(); $("tempo").textContent = `${+S.bpm.toFixed(1)} BPM`; $("proj").textContent = S.name;
   if (!E.on) $("pos").textContent = `${Math.floor(E.start / S.sig) + 1}.${Math.floor(E.start % S.sig) + 1}`;
 }
-const soundText = t => [t.mf !== null ? "MF " + (t.mf + 1) : "", t.zm ? "MS " + (t.zm.slot + 1) + (t.zm.name ? " " + t.zm.name : "") : ""].filter(Boolean).join(" · ") || "No sound stored";
+const soundText = t => [t.mf !== null ? "MF " + (t.mf + 1) : "", t.zm ? "MS " + (t.zm.slot + 1) + (t.zm.name ? " " + t.zm.name : "") : t.keep ? "" : "Dry"].filter(Boolean).join(" · ") || "No sound stored";
 function tracks() {
   const box = $("tracks"); box.textContent = "";
   S.tracks.forEach((t, i) => {
@@ -674,7 +704,7 @@ function tracks() {
 function pickTrack(i) {
   if (i === S.cur) { return; } if (E.rec) { toast("Stop recording before you change the track."); return; }
   if (E.on) { E.offs.forEach(o => synth([0x80 | ch(), o.p, 0], performance.now() + LOOK)); E.offs = []; }
-  S.cur = i; sel.clear(); changed(); draw(); recall();
+  S.cur = i; sel.clear(); changed(); draw(); recall(true);
 }
 function draw() { tracks(); buttons(); top1(); need = true; }
 const openO = id => $(id).classList.add("open");
@@ -683,8 +713,36 @@ document.querySelectorAll(".overlay").forEach(o => { o.addEventListener("click",
 $("play").onclick = () => E.on || E.starting ? stop() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start; bound(); top1(); };
 $("click").onclick = () => { cfg.click = !cfg.click; saveCfg(); top1(); }; $("loop").onclick = () => { S.loop = !S.loop; changed(); top1(); };
 
+$("fxapp").onclick = async () => {
+  if (E.rec) { toast("Stop recording first."); return; }
+  const was = E.on; stop(); dryOff(); saveNow(); if (was) await new Promise(r => setTimeout(r, LOOK + 100));   // let the planned note-offs go out
+  location.href = "../";
+};
+
+/* loop sheet */
+const barPos = b => { const n = Math.floor(b / S.sig + 1e-6), q = Math.floor(b - n * S.sig + 1e-6); return q ? `${n + 1}.${q + 1}` : String(n + 1); };
+const loopText = () => { const whole = !(S.le % S.sig); return `Bars ${barPos(S.ls)}–${whole ? S.le / S.sig : barPos(S.le - 1)}`; };
+function loopSheet() { $("lstart").value = Math.floor(S.ls / S.sig) + 1; $("llen").value = +((S.le - S.ls) / S.sig).toFixed(2); document.querySelectorAll("[data-ll]").forEach(b => b.classList.toggle("on", +b.dataset.ll * S.sig === S.le - S.ls)); $("linfo").textContent = `The project is ${S.bars} bars long. A longer loop extends it.`; }
+function setLoop(a, len) {
+  if (!Number.isFinite(a) || !Number.isFinite(len)) { loopSheet(); return; } if (E.rec) { toast("Stop recording first."); return; }
+  const max = 256 * S.sig; a = clamp(a, 0, max - 1); len = clamp(Math.round(len), 1, max - a); snap(); S.ls = a; S.le = a + len; S.loop = true; S.bars = Math.max(S.bars, Math.ceil(S.le / S.sig)); inLoop(); changed(); top1(); loopSheet();
+}
+// Outside the new loop while playing: jump in and keep the beat
+function inLoop() {
+  if (!S.loop) return; if (E.start < S.ls || E.start >= S.le) E.start = S.ls;
+  if (!E.on || E.rec || E.head >= S.ls && E.head < S.le) return;
+  const s = E.segs[E.segs.length - 1], n = S.le - S.ls, to = S.ls + (((E.head - S.ls) % n) + n) % n; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: to, bpm: S.bpm, pass: s.pass + 1 }); E.head = to; E.stopAt = null;
+}
+$("looplen").onclick = () => { loopSheet(); openO("ovLoop"); };
+$("lstart").onchange = () => setLoop((Math.round(+$("lstart").value) - 1) * S.sig, S.le - S.ls); document.querySelectorAll("[data-ls]").forEach(b => b.onclick = () => setLoop(Math.max(0, Math.floor(S.ls / S.sig) + +b.dataset.ls) * S.sig, S.le - S.ls));
+$("llen").onchange = () => setLoop(S.ls, parseFloat($("llen").value.replace(",", ".")) * S.sig); document.querySelectorAll("[data-ld]").forEach(b => b.onclick = () => setLoop(S.ls, Math.max(1, Math.round((S.le - S.ls) / S.sig) + +b.dataset.ld) * S.sig));
+document.querySelectorAll("[data-ll]").forEach(b => b.onclick = () => setLoop(S.ls, +b.dataset.ll * S.sig)); $("lall").onclick = () => setLoop(0, songLen());
+
 /* tempo sheet */
-$("tempo").onclick = () => { $("bpm").value = +S.bpm.toFixed(1); $("bars").value = S.bars; $("sig").value = S.sig; $("bars").disabled = $("sig").disabled = E.rec; openO("ovTempo"); };
+function mfTempo() { const v = clkBpm(); $("mftempo").disabled = v === null; $("mftempo").textContent = v === null ? "Use the MiniFreak's tempo" : `Use the MiniFreak's tempo (${v})`; $("mfthint").textContent = v === null ? "No clock received. To use this, turn on Utility > Sync > Clock Send on the MiniFreak." : ""; }
+setInterval(() => { if ($("ovTempo").classList.contains("open")) mfTempo(); }, 500);
+$("mftempo").onclick = () => { const v = clkBpm(); if (v) setBpm(v); };
+$("tempo").onclick = () => { $("sClock").checked = cfg.clock; mfTempo(); $("bpm").value = +S.bpm.toFixed(1); $("bars").value = S.bars; $("sig").value = S.sig; $("bars").disabled = $("sig").disabled = E.rec; openO("ovTempo"); };
 function setBpm(v) { if (!Number.isFinite(v)) return; S.bpm = clamp(v, 30, 240); $("bpm").value = +S.bpm.toFixed(1); retempo(); changed(); top1(); }
 $("bpm").onchange = () => setBpm(parseFloat($("bpm").value.replace(",", "."))); document.querySelectorAll("[data-bpm]").forEach(b => b.onclick = () => setBpm(Math.round(S.bpm) + +b.dataset.bpm));
 let taps = []; $("tap").onclick = () => { const n = performance.now(); if (taps.length && n - taps[taps.length - 1] > 2000) taps = []; taps.push(n); if (taps.length > 8) taps.shift(); if (taps.length > 2) setBpm(Math.round(60000 * (taps.length - 1) / (n - taps[0]))); };
@@ -700,23 +758,25 @@ $("bars").onchange = () => setLen(+$("bars").value, S.sig); document.querySelect
 function trackSheet() {
   const t = cur(), z = zslot(); if (document.activeElement !== $("tname")) $("tname").value = t.name; $("mfnum").value = t.mf === null ? "" : t.mf + 1; $("zmnum").value = t.zm ? t.zm.slot + 1 : ""; $("zmnum").max = Z.num; $("zmmax").textContent = Z.num; $("guide").value = t.guide;
   $("mfuse").textContent = mfNow === null ? "Use current" : `Use current (${mfNow + 1})`; $("mfuse").disabled = mfNow === null; $("zmuse").textContent = z === null ? "Use current" : `Use current (${z + 1}${Z.name ? " " + Z.name : ""})`; $("zmuse").disabled = z === null;
-  $("zmname").textContent = t.zm && t.zm.name ? "Stored: " + t.zm.name : "Edits that are not stored on the pedal are not kept.";
+  $("keepw").hidden = !!t.zm; $("keep").checked = t.keep;
+  $("zmname").textContent = t.zm ? (t.zm.name ? "Stored: " + t.zm.name + ". " : "") + "Edits that are not stored on the pedal are not kept." : t.keep ? "No patch stored. The pedal keeps its current sound." : "No patch stored. All effects are switched off when you select this track. Auto Save must be off on the pedal, otherwise it stores the patch that way.";
 }
 function setMf(n) { cur().mf = n === null || !Number.isFinite(n) ? null : clamp(Math.round(n), 0, 511); if (cur().mf !== null && cur().mf !== mfNow) sendPreset(cur().mf); changed(); tracks(); trackSheet(); }
-function setZm(n, keep) { const t = cur(); if (n === null || !Number.isFinite(n)) t.zm = null; else { n = clamp(Math.round(n), 0, Z.num - 1); t.zm = { slot: n, name: keep ? Z.name : "" }; if (n !== zslot()) sendPatch(n); } changed(); tracks(); trackSheet(); }
+function setZm(n, keep) { const t = cur(); if (n === null || !Number.isFinite(n)) t.zm = null; else { n = clamp(Math.round(n), 0, Z.num - 1); t.zm = { slot: n, name: keep ? Z.name : "" }; } if (t.zm || midi) pedal(t, true); changed(); tracks(); trackSheet(); }
 $("tname").onchange = () => { const v = $("tname").value.trim(); if (v) { cur().name = v; changed(); tracks(); } };
 const numOr = id => $(id).value === "" ? null : +$(id).value - 1;
 $("mfnum").onchange = () => setMf(numOr("mfnum")); $("mfuse").onclick = () => setMf(mfNow); $("mfclr").onclick = () => setMf(null); document.querySelectorAll("[data-mf]").forEach(b => b.onclick = () => setMf((cur().mf ?? mfNow ?? 0) + (cur().mf === null ? 0 : +b.dataset.mf)));
 $("zmnum").onchange = () => setZm(numOr("zmnum")); $("zmuse").onclick = () => setZm(zslot(), true); $("zmclr").onclick = () => setZm(null); document.querySelectorAll("[data-zm]").forEach(b => b.onclick = () => { const t = cur(); setZm((t.zm ? t.zm.slot : zslot() ?? 0) + (t.zm ? +b.dataset.zm : 0)); });
+$("keep").onchange = () => { cur().keep = $("keep").checked; pedal(cur(), true); changed(); tracks(); trackSheet(); };
 $("guide").onchange = () => { cur().guide = $("guide").value; changed(); };
 const noRec = () => { if (E.rec) toast("Stop recording first."); return !E.rec; };
 $("tdup").onclick = () => { if (!noRec()) return; snap(); const c = JSON.parse(JSON.stringify(cur())); c.id = uid(); c.name = (c.name + " copy").slice(0, 40); c.color = COLORS[S.tracks.length % COLORS.length]; S.tracks.splice(S.cur + 1, 0, c); S.cur++; sel.clear(); changed(); draw(); trackSheet(); };
 $("tclrn").onclick = () => { if (!noRec()) return; edit(() => { cur().notes = []; sel.clear(); }); toast("Notes cleared. Undo brings them back."); }; $("tclrc").onclick = () => { if (!noRec()) return; const n = cur().ctl.length; edit(() => { cur().ctl = []; }); toast(n + " controller events cleared"); };
-$("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toast("A project needs at least one track."); return; } snap(); S.tracks.splice(S.cur, 1); S.cur = Math.min(S.cur, S.tracks.length - 1); sel.clear(); $("ovTrack").classList.remove("open"); changed(); draw(); recall(); toast("Track deleted. Undo brings it back."); };
+$("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toast("A project needs at least one track."); return; } snap(); S.tracks.splice(S.cur, 1); S.cur = Math.min(S.cur, S.tracks.length - 1); sel.clear(); $("ovTrack").classList.remove("open"); changed(); draw(); recall(true); toast("Track deleted. Undo brings it back."); };
 
 /* settings sheet */
 for (let i = 0; i < 16; i++) $("chan").add(new Option("Channel " + (i + 1), i));
-function settings() { $("chan").value = cfg.ch; $("recq").value = cfg.recq; if ($("recq").selectedIndex < 0) $("recq").value = 0; $("sCount").checked = cfg.count; $("sRecall").checked = cfg.recall; $("sClock").checked = cfg.clock; $("sDirect").checked = cfg.direct; $("vClick").value = cfg.vClick; $("vGuide").value = cfg.vGuide; $("latv").textContent = latency() + " ms" + (cfg.lat === null ? " (automatic)" : ""); }
+function settings() { $("chan").value = cfg.ch; $("recq").value = cfg.recq; if ($("recq").selectedIndex < 0) $("recq").value = 0; $("sCount").checked = cfg.count; $("sRecall").checked = cfg.recall; $("sDirect").checked = cfg.direct; $("vClick").value = cfg.vClick; $("vGuide").value = cfg.vGuide; $("latv").textContent = latency() + " ms" + (cfg.lat === null ? " (automatic)" : ""); }
 $("set").onclick = () => { settings(); openO("ovSet"); }; $("connect").onclick = connect;
 $("selOut").onchange = () => { stop(); cfg.out = $("selOut").value; saveCfg(); mfNow = null; ports(); }; $("selIn").onchange = () => { cfg.inp = $("selIn").value; saveCfg(); ports(); };
 const bind = (id, k, get) => $(id).addEventListener("change", () => { if (k === "ch" || k === "clock" || k === "direct") stop(); cfg[k] = get($(id)); saveCfg(); });
