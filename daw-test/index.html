@@ -23,7 +23,7 @@
   .check { display:flex; gap:10px; align-items:center; min-height:44px; }
   .check input { width:22px; height:22px; accent-color:var(--acc); flex:none; }
   .out { white-space:pre-line; font-variant-numeric:tabular-nums; }
-  .out:empty { display:none; }
+  .out:empty, [hidden] { display:none !important; }
   .out div { border-top:1px solid var(--line); padding:8px 0; }
   .good { color:var(--acc); } .mid { color:var(--warn); } .bad { color:var(--err); }
   .meter { display:grid; grid-template-columns:52px 1fr; gap:8px; align-items:center; font-size:14px; margin-bottom:6px; }
@@ -76,8 +76,8 @@
 
 <section>
   <h2>3. Versatz von Note zu Aufnahme</h2>
-  <p>Spielt 2 × 24 Noten auf dem MiniFreak und nimmt sie auf. Nicht selbst spielen. Dreimal ausführen, dann zeigt sich, ob der Versatz gleich bleibt. Dauer etwa 30 Sekunden.</p>
-  <div class="row"><button class="go run" id="b3">Versatz messen</button></div>
+  <p>Spielt 2 × 24 Noten auf dem MiniFreak und nimmt sie auf. Nicht selbst spielen. Dreimal ausführen, dann zeigt sich, ob der Versatz gleich bleibt. Dauer etwa 30 Sekunden. Die Langzeitmessung prüft, ob Aufnahme und MIDI über eine Minute auseinanderlaufen.</p>
+  <div class="row"><button class="go run" id="b3">Versatz messen</button><button class="run" id="b3l">Langzeitmessung (60 s)</button></div>
   <div class="out" id="r3"></div>
   <div id="player"></div>
 </section>
@@ -217,7 +217,7 @@ async function playNotes(count, planned, onNote) {
     const now = performance.now(), n = { i, target, late: now - target, skipped: now - target > INTERVAL / 2 };
     if (!n.skipped) {
       if (planned) { port.send(on, Math.max(now, target)); port.send(off, Math.max(now, target) + GATE); }
-      else { port.send(on); workerWait(GATE).then(() => port.send(off)); }
+      else { n.sent = now; port.send(on); workerWait(GATE).then(() => port.send(off)); }
     }
     notes.push(n); if (onNote) onNote(n);
   };
@@ -268,7 +268,7 @@ $("b1").onclick = () => run("r1", async () => {
     if (ahead.length) {
       const extra = median(ahead) - m, ok = extra > 150;
       tsWorks = tsWorks || ok;
-      lines.push(ok ? `Vorausplanung funktioniert (200 ms geplant, ${f1(extra)} ms gemessen)` : `Vorausplanung wird ignoriert (200 ms geplant, ${f1(extra)} ms gemessen)`);
+      lines.push(ok ? `Vorausplanung funktioniert für Geräteabfragen (200 ms geplant, ${f1(extra)} ms gemessen)` : `Vorausplanung wird ignoriert (200 ms geplant, ${f1(extra)} ms gemessen)`);
     }
     result("r1", `${port.name}: Schwankung ${g[1]}`, lines, g[0]);
   }
@@ -325,9 +325,9 @@ async function recorder(ctx, stream) {
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
   const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, "rec"), mute = ctx.createGain();
   mute.gain.value = 0; src.connect(node).connect(mute).connect(ctx.destination);
-  const rec = { chunks: [], ch: 0, clock: [], frames: 0, start: performance.now(), sr: ctx.sampleRate };
+  const rec = { chunks: [], ch: 0, clock: [], frames: 0, gaps: 0, start: performance.now(), sr: ctx.sampleRate };
   node.port.onmessage = e => {
-    const d = e.data; rec.chunks.push(d); rec.ch = Math.max(rec.ch, d.ch); rec.frames += 2048;
+    const d = e.data, prev = rec.chunks[rec.chunks.length - 1]; if (prev && d.f !== prev.f + 2048) rec.gaps++; rec.chunks.push(d); rec.ch = Math.max(rec.ch, d.ch); rec.frames += 2048;
     meter("mL", d.l); meter("mR", d.ch > 1 ? d.r : null);
   };
   // Paare aus Systemzeit und Audiozeit, um Noten und Aufnahme auf eine Zeitachse zu bringen
@@ -408,13 +408,13 @@ function onsetsLive(rec, notes) {
   const s0 = toSample(notes[0].target), floor = peakOf(x.subarray(Math.max(0, s0 - Math.round(.55 * sr)), Math.max(0, s0 - Math.round(.2 * sr))));
   for (const n of notes) {
     if (n.skipped) continue;
-    const s = toSample(n.target), a = s - Math.round(.19 * sr), b = s + Math.round(.29 * sr);
+    const s = toSample(n.target), sent = n.sent ?? n.target, a = s - Math.round(.19 * sr), b = s + Math.round(.29 * sr);
     if (a < 0 || b > x.length) continue;
     const pk = peakOf(x.subarray(a, b)), thr = Math.max(pk * .2, floor * 3);
     if (pk < .001 || pk <= thr) continue;
     const o = firstOver(x, a, b, thr);
     if (o < 0 || o - a < .002 * sr) continue;       // Vorgänger klingt noch nach
-    res.push({ i: n.i, t: o / sr * 1000, off: (o - s) / sr * 1000 });
+    res.push({ i: n.i, t: o / sr * 1000, sent, off: (o - toSample(sent)) / sr * 1000 });
   }
   return res;
 }
@@ -429,29 +429,38 @@ function wavUrl(L, R, sr) {
 
 /* ---------- Test 3: Versatz ---------- */
 let lastUrl = null;
-$("b3").onclick = () => run("r3", async () => {
+const measureOffset = (modes, count) => run("r3", async () => {
   const ctx = newCtx(); await connectMidi(); outPort(); await allowAudio();
-  for (const planned of [true, false]) {
+  for (const planned of modes) {
     say(planned ? "Noten im Voraus geplant …" : "Noten direkt gesendet …");
     const stream = await openMic(false); await ctx.resume();
     const rec = await recorder(ctx, stream);
     await pause(1000);
-    const notes = await playNotes(24, planned);
+    const notes = await playNotes(count, planned);
     await rec.stop();
-    const name = planned ? "Im Voraus geplant" : "Direkt gesendet";
+    const name = (planned ? "Im Voraus geplant" : "Direkt gesendet") + (count > 24 ? ", Langzeit" : "");
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = wavUrl(rec.L, rec.R, rec.sr);
     const a = document.createElement("audio"); a.controls = true; a.src = lastUrl; $("player").replaceChildren("Letzte Aufnahme:", a);
     if (rec.clock.length < 10) { result("r3", `${name}: keine Auswertung`, ["Die Audio-Uhr lief nicht."], "bad"); continue; }
     const on = onsetsLive(rec, notes);
-    if (on.length < 12) { result("r3", `${name}: zu wenige Toneinsätze erkannt`, [`${on.length} von 24 Noten. Pegel prüfen, kürzeren Release wählen, MIDI-Kanal und Audioeingang prüfen.`, `Spitzenpegel ${f1(db(Math.max(peakOf(rec.L), peakOf(rec.R))))} dB`], "bad"); continue; }
+    if (on.length < 12) { result("r3", `${name}: zu wenige Toneinsätze erkannt`, [`${on.length} von ${count} Noten. Pegel prüfen, kürzeren Release wählen, MIDI-Kanal und Audioeingang prüfen.`, `Spitzenpegel ${f1(db(Math.max(peakOf(rec.L), peakOf(rec.R))))} dB`], "bad"); continue; }
     const j = gridJitter(on.map(o => o.i), on.map(o => o.t)), off = on.map(o => o.off), g = grade(j.p95), m = median(off);
     const lines = [`Versatz: Median ${f1(m)} ms (von ${f1(Math.min(...off))} bis ${f1(Math.max(...off))} ms)`,
-      `Abweichung vom Raster: 95 % unter ${f1(j.p95)} ms, größte ${f1(j.max)} ms`, `Ausgewertet: ${on.length} von 24 Noten`];
-    if (planned && m < -20) lines.push("Der Ton kommt vor der Sollzeit. Die App ignoriert also die Vorausplanung.");
-    result("r3", `${name}: Timing ${g[1]}`, lines, g[0]);
+      `Abweichung vom Raster: 95 % unter ${f1(j.p95)} ms, größte ${f1(j.max)} ms`, `Ausgewertet: ${on.length} von ${count} Noten`];
+    if (!planned) {
+      // Sendezeit gegen Toneinsatz, unabhängig von der Audio-Uhr des Browsers
+      const drift = (linfit(on.map(o => o.sent), on.map(o => o.t)).b - 1) * 60000, late = notes.filter(n => !n.skipped).map(n => n.late), k = Math.min(10, on.length >> 1);
+      lines.push(`Versatz am Anfang ${f1(median(off.slice(0, k)))} ms, am Ende ${f1(median(off.slice(-k)))} ms`,
+        `Auseinanderlaufen: ${f1(drift)} ms pro Minute` + (count > 24 ? "" : " (kurze Messung, ungenau)"),
+        `Verspätung beim Senden: 95 % unter ${f1(quant(late, .95))} ms, größte ${f1(Math.max(...late))} ms`, `Lücken in der Aufnahme: ${rec.gaps}`);
+    }
+    if (planned && m < -20) result("r3", `${name}: wird ignoriert`, [...lines, "Der Ton kommt vor der Sollzeit."], "mid");
+    else result("r3", `${name}: Timing ${g[1]}`, lines, g[0]);
   }
 });
+$("b3").onclick = () => measureOffset([true, false], 24);
+$("b3l").onclick = () => measureOffset([false], 110);
 
 /* ---------- Test 4: Hintergrund ---------- */
 $("b4").onclick = () => run("r4", async () => {
@@ -463,7 +472,7 @@ $("b4").onclick = () => run("r4", async () => {
   const vis = () => { if (document.hidden) hiddenAt = performance.now(); else if (hiddenAt !== null) { away.push([hiddenAt, performance.now()]); hiddenMs += performance.now() - hiddenAt; hiddenAt = null; } };
   document.addEventListener("visibilitychange", vis); cleanups.add(() => document.removeEventListener("visibilitychange", vis));
   if (ctx) ctx.onstatechange = () => states.push(ctx.state);
-  const planned = tsWorks !== false;
+  const planned = false;   // auf dem iPad ignoriert die App Zeitstempel bei Noten
   const notes = await playNotes(120, planned, n => { say(`Note ${n.i + 1} von 120. Jetzt ${n.i < 30 ? "gleich " : ""}zu AUM wechseln und zurückkommen.`); n.at = performance.now(); });
   if (hiddenAt !== null) { away.push([hiddenAt, performance.now()]); hiddenMs += performance.now() - hiddenAt; }
   // Nach Sollzeit zuordnen: angehaltene Seiten holen Noten erst nach der Rückkehr nach
