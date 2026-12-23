@@ -22,6 +22,9 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 
 Two fingers always scroll and zoom. The dark bar “−1” before bar 1 is only free space, it cannot hold notes. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
+## Notes and chords
+The bottom bar names the notes you play and the chord they form, for example “Am7  A2 C3 E3 G3”. During playback it shows the selected track, as long as you do not play yourself. Octaves follow Arturia's convention (middle C is C3), B is the German H. A slash marks a different lowest note: “C/E”. Several names can be right for the same notes, the lowest note decides then. Without a known chord, only the notes are shown.
+
 ## Audio
 Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input (chosen automatically if its name contains AMS, Zoom or USB) until the sound has faded out, at most 6 seconds after the end.
 - Zoom AMS-44: LOOPBACK off, mode MUSIC.

@@ -48,6 +48,7 @@
   #cv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
   #bottom { border-top:1px solid var(--line); }
   #bottom .sep { width:1px; height:28px; background:var(--line); }
+  #chord { flex:1 1 0; min-width:0; min-height:24px; padding-left:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; color:var(--dim); } #chord b { font-size:20px; color:var(--fg); } #chord.off { opacity:.45; }
   #velwrap { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--dim); }
   #vel { width:120px; }
   #msg { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); background:var(--fg); color:#14161a; border-radius:10px; padding:10px 16px; z-index:30; display:none; max-width:90vw; text-align:center; }
@@ -115,8 +116,9 @@
   <button id="odn">Oct −</button><button id="oup">Oct +</button>
   <div id="velwrap"><label for="vel">Velocity</label><input type="range" id="vel" min="1" max="127" value="100"><span id="velv"></span></div>
   <button id="mix">Mixer</button>
+  <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <span id="ver" style="margin-left:auto;color:var(--dim);font-size:13px">v12</span>
+  <span id="ver" style="margin-left:auto;color:var(--dim);font-size:13px">v13</span>
 </div>
 <div id="msg" role="status"></div>
 
@@ -745,7 +747,34 @@ function paint() {
 }
 let rafOn = false;
 function raf() { if (!rafOn) { rafOn = true; requestAnimationFrame(frame); } }
+/* note and chord display */
+const NOTE = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const noteName = p => NOTE[p % 12] + (Math.floor(p / 12) - 2);
+// [semitones above the root, suffix]. With the root in the bass all of them count, for inversions only those up to INV.
+const CHORDS = [["0 4 7", ""], ["0 3 7", "m"], ["0 4 7 10", "7"], ["0 4 7 11", "maj7"], ["0 3 7 10", "m7"], ["0 3 7 11", "m(maj7)"], ["0 3 6 10", "m7♭5"], ["0 3 6", "dim"], ["0 3 6 9", "dim7"], ["0 4 8", "aug"], ["0 5 7", "sus4"], ["0 2 7", "sus2"],
+  ["0 2 4 7 10", "9"], ["0 2 4 7 11", "maj9"], ["0 2 3 7 10", "m9"], ["0 2 4 7", "add9"], ["0 2 3 7", "m(add9)"], ["0 5 7 10", "7sus4"], ["0 4 8 10", "7♯5"], ["0 4 6 10", "7♭5"], ["0 4 8 11", "maj7♯5"],
+  ["0 4 7 9", "6"], ["0 3 7 9", "m6"], ["0 2 4 7 9", "6/9"], ["0 2 3 7 9", "m6/9"], ["0 2 5 7 10", "9sus4"], ["0 1 4 7 10", "7♭9"], ["0 3 4 7 10", "7♯9"], ["0 4 6 7 10", "7♯11"], ["0 4 6 7 11", "maj7♯11"], ["0 2 4 6 7 11", "maj9♯11"], ["0 2 3 5 7 10", "m11"], ["0 3 5 7 10", "m7(add11)"], ["0 4 7 9 10", "13"], ["0 2 4 7 9 10", "13"], ["0 2 4 7 9 11", "maj13"],
+  ["0 7", "5"], ["0 4 10", "7"], ["0 4 11", "maj7"], ["0 3 10", "m7"], ["0 3 11", "m(maj7)"], ["0 2 4 10", "9"], ["0 2 4 11", "maj9"], ["0 2 3 10", "m9"], ["0 4 9 10", "13"]];
+const INV = 21, CHORD = new Map(CHORDS.map(([k, n], i) => [k, [n, i]]));
+function chordName(ps) {
+  const pcs = [...new Set(ps.map(p => p % 12))], bass = Math.min(...ps) % 12; if (pcs.length < 2) return "";
+  const rel = (set, root) => CHORD.get(set.map(p => (p - root + 12) % 12).sort((a, b) => a - b).join(" "));
+  const best = (set, max) => set.map(root => [root, rel(set, root)]).filter(x => x[1] && x[1][1] < max).sort((a, b) => a[1][1] - b[1][1])[0];
+  const own = rel(pcs, bass); if (own) return NOTE[bass] + own[0];
+  const up = pcs.length > 2 ? best(pcs, 10) || (pcs.length > 3 ? best(pcs.filter(p => p !== bass), 5) : null) || best(pcs, INV) : null;     // common inversion, chord over a foreign bass, other inversion
+  return up ? NOTE[up[0]] + up[1][0] + "/" + NOTE[bass] : "";
+}
+let chordKey = "", chordOff = 0;
+function showChord() {
+  let ps = [...held]; if (!ps.length && E.on) { const b = nowBeat(), t = cur(); if (b >= 0 && audible(t)) ps = t.notes.filter(n => n.t <= b && n.t + n.d > b).map(n => n.p); }
+  ps = [...new Set(ps)].sort((a, b) => a - b); const key = ps.join(" "), now = performance.now(), el = $("chord");
+  // The last chord stays readable for a moment
+  if (!key) { if (chordKey) { chordKey = ""; chordOff = now + 1500; el.className = "off"; } if (chordOff && now > chordOff) { chordOff = 0; el.children[0].textContent = el.children[1].textContent = ""; } return; }
+  if (key === chordKey) return; chordKey = key; chordOff = 0; el.className = ""; const c = chordName(ps), names = ps.map(noteName).join(" ");
+  el.children[0].textContent = c || (ps.length === 1 ? names : ""); el.children[1].textContent = ps.length === 1 ? "" : names;
+}
 function frame() {
+  showChord();
   if (E.on) {
     const b = nowBeat(), x = bx(b);
     if (!op && !pts.size && (x > V.w - 30 || b < V.x - .01) && b >= 0) { V.x = b < 1 ? -lead() : b - .5; bound(); }
