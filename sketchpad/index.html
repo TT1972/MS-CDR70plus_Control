@@ -69,8 +69,15 @@
   .plist > div { display:flex; gap:8px; margin-bottom:8px; }
   .plist .open1 { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-  .mx { border-left:4px solid var(--c); border-radius:3px; padding:2px 0 2px 12px; margin-bottom:14px; } .mx input { width:100%; min-height:36px; }
-  .mxt { display:flex; gap:10px; align-items:baseline; } .mxt small { color:var(--dim); flex:1; }
+  #ovMix .fld { width:0; min-width:100%; } #ovMix .sheet { width:fit-content; min-width:min(460px,100%); max-width:100%; }
+  #mxl { display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; }
+  .mx { flex:0 0 92px; display:flex; flex-direction:column; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--line); border-top:4px solid var(--c); border-radius:10px; padding:8px 6px; text-align:center; }
+  .mx b { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; } .mx small { color:var(--dim); min-height:16px; line-height:16px; } .mx button { font-size:13px; padding:0; width:100%; margin-top:auto; }
+  .fd { position:relative; width:64px; height:clamp(150px,38vh,320px); touch-action:none; cursor:ns-resize; } .fd.off { opacity:.35; pointer-events:none; }
+  .fd::before { content:""; position:absolute; left:29px; top:16px; bottom:16px; width:6px; border-radius:3px; background:var(--line); }
+  .fd i { position:absolute; left:29px; bottom:16px; width:6px; border-radius:3px; background:var(--c); }
+  .fd u { position:absolute; left:12px; right:12px; height:1px; background:var(--dim); }
+  .fd s { position:absolute; left:8px; right:8px; height:32px; margin-bottom:-16px; border-radius:7px; background:#c9ccd2; box-shadow:0 1px 4px rgba(0,0,0,.6); } .fd s::after { content:""; position:absolute; left:6px; right:6px; top:15px; height:2px; background:#14161a; }
   .mt { height:10px; border-radius:5px; background:var(--card); overflow:hidden; margin-bottom:8px; }
   .mt i { display:block; height:100%; width:0; background:var(--fg); }
   .mt.lv i { background:var(--acc); }
@@ -119,7 +126,7 @@
   <button id="mix">Mixer</button>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v15</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v17</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -136,7 +143,7 @@
 <div class="overlay" id="ovMix"><div class="sheet">
   <div class="shead"><h2>Mixer</h2><span class="r" style="display:flex;gap:8px"><button class="go" id="mxplay">Play / Stop</button><button data-close>Done</button></span></div>
   <div id="mxl"></div>
-  <div class="fld"><p>The selected track plays on the MiniFreak, set its volume there or on the audio interface. Guide sounds go up to +3.5 dB.</p></div>
+  <div class="fld"><p>Double tap a fader for 0 dB. The selected track plays on the MiniFreak, set its volume there or on the audio interface. Guide sounds go up to +3.5 dB.</p></div>
 </div></div>
 
 <div class="overlay" id="ovPrint" style="z-index:15"><div class="sheet" style="width:min(420px,100%)">
@@ -989,18 +996,34 @@ $("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toa
 
 /* mixer */
 const db20 = v => (20 * Math.log10(Math.max(v, 1e-6))).toFixed(0).replace("-", "−");
-function volUI(t, r, l) { const d = t.vol > 0 ? 20 * Math.log10(t.vol) : -30; r.value = d; l.textContent = d <= -30 ? "off" : (d > .05 ? "+" : d < -.05 ? "−" : "") + Math.abs(d).toFixed(1) + " dB"; }
-function setVol(t, r, l) { const d = +r.value; t.vol = d <= -30 ? 0 : 10 ** (d / 20); volUI(t, r, l); gains(); changed(); }
+const volDb = t => t.vol > 0 ? clamp(20 * Math.log10(t.vol), -30, 18) : -30;
+const volText = d => d <= -30 ? "off" : (d > .05 ? "+" : d < -.05 ? "−" : "") + Math.abs(d).toFixed(1) + " dB";
+function putVol(t, d) { t.vol = d <= -30 ? 0 : 10 ** (d / 20); gains(); changed(); }
+function volUI(t, r, l) { r.value = volDb(t); l.textContent = volText(volDb(t)); }
+function setVol(t, r, l) { putVol(t, +r.value); volUI(t, r, l); }
+// Vertical fader: it moves relative to the finger, so touching it never makes the volume jump. Double tap sets 0 dB.
+function fader(t, label, off) {
+  const f = document.createElement("div"), fill = document.createElement("i"), zero = document.createElement("u"), cap = document.createElement("s"); f.className = "fd" + (off ? " off" : ""); f.append(fill, zero, cap);
+  f.setAttribute("role", "slider"); f.setAttribute("aria-label", "Volume of " + t.name); f.setAttribute("aria-orientation", "vertical"); f.setAttribute("aria-valuemin", -30); f.setAttribute("aria-valuemax", 18); if (off) f.setAttribute("aria-disabled", "true"); else f.tabIndex = 0;
+  const at = d => `calc(16px + (100% - 32px) * ${(d + 30) / 48})`, show = () => { const d = volDb(t); cap.style.bottom = at(d); fill.style.height = `calc((100% - 32px) * ${(d + 30) / 48})`; label.textContent = volText(d); f.setAttribute("aria-valuenow", d.toFixed(1)); f.setAttribute("aria-valuetext", volText(d)); };
+  const set = d => { putVol(t, Math.round(clamp(d, -30, 18) * 2) / 2); show(); }; zero.style.bottom = at(0); show(); if (off) return f;
+  let g = null, tap = 0;
+  f.onpointerdown = e => { if (g) return; e.preventDefault(); try { f.setPointerCapture(e.pointerId); } catch (x) {} g = { id: e.pointerId, y: e.clientY, d: volDb(t), moved: false }; };
+  f.onpointermove = e => { if (!g || e.pointerId !== g.id) return; const dy = g.y - e.clientY; if (!g.moved && Math.abs(dy) < 4) return; g.moved = true; set(g.d + dy / (f.clientHeight - 32) * 48); };
+  f.onpointerup = f.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; const still = !g.moved && e.type === "pointerup", now = performance.now(); g = null; if (!still) { tap = 0; return; } if (now - tap < 380) { set(0); tap = 0; } else tap = now; };
+  f.onkeydown = e => { const k = { ArrowUp: .5, ArrowDown: -.5, PageUp: 6, PageDown: -6 }[e.key]; if (k) { e.preventDefault(); set(volDb(t) + k); } };
+  return f;
+}
 function mixer() {
   const box = $("mxl"); box.textContent = "";
   S.tracks.forEach((t, i) => {
-    const el = (g, c, x) => { const e = document.createElement(g); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, d = el("div", "mx"), top = el("div", "mxt"), l = el("span"), r = el("input"); d.style.setProperty("--c", t.color);
-    top.append(el("b", "", t.name), el("small", "", live(t, i) ? "plays on the MiniFreak" : playsTake(t) ? "audio" : t.notes.length ? "guide sound" : "empty"), l);
-    r.type = "range"; r.min = -30; r.max = 18; r.step = .5; r.setAttribute("aria-label", "Volume of " + t.name); r.oninput = () => setVol(t, r, l); volUI(t, r, l);
-    d.append(top, r); box.append(d);
-    if (live(t, i)) { r.disabled = true; if (hasTake(t)) { const b = el("button", "", "Play its audio instead"); b.onclick = () => { stop(); t.useAudio = true; changed(); mixer(); }; d.append(b); } }
+    const el = (g, x) => { const e = document.createElement(g); if (x !== undefined) e.textContent = x; return e; }, d = el("div"), l = el("span"), on = live(t, i); d.className = "mx"; d.style.setProperty("--c", t.color);
+    d.append(el("b", t.name), el("small", on ? "MiniFreak" : playsTake(t) ? "audio" : t.notes.length ? "guide" : "empty"), fader(t, l, on), l);
+    if (on && hasTake(t)) { const b = el("button", "Use audio"); b.setAttribute("aria-label", "Play the audio of " + t.name + " instead"); b.onclick = () => { stop(); t.useAudio = true; changed(); mixer(); }; d.append(b); }
+    box.append(d);
   });
 }
+$("mxplay").onclick = () => $("play").click();
 // Fetches the page past the browser cache first, so that the reload shows the newest version. Without a connection nothing happens.
 $("reload").onclick = async () => {
   if (!noRec() || printing) return; $("reload").disabled = true;
