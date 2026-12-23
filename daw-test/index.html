@@ -164,7 +164,7 @@ async function run(box, fn) {
   $("now").style.display = "flex"; say("Läuft …");
   try { await fn(); } catch (e) { result(box, "Abgebrochen", [e.message ? `${e.name}: ${e.message}` : String(e)], "bad"); }
   for (const c of [...cleanups]) { try { await c(); } catch (e) {} }
-  cleanups.clear(); silence();
+  cleanups.clear(); audioSession(false); silence();
   running = false; $("now").style.display = "none";
   document.querySelectorAll(".run").forEach(b => b.disabled = false);
 }
@@ -284,8 +284,18 @@ function newCtx() {
   return c;
 }
 function needAudio() { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Diese App erlaubt keine Audioaufnahme (getUserMedia fehlt)."); }
+// WebKit lehnt die Aufnahme ab, wenn eine andere Audio-Kategorie als play-and-record gesetzt ist,
+// z. B. durch die Browser-App. Darum vor jeder Aufnahme setzen und danach freigeben.
+let sessionNote = "";
+function audioSession(capture) {
+  const as = navigator.audioSession; if (!as) return;
+  try {
+    const old = as.type; as.type = capture ? "play-and-record" : "auto";
+    if (capture && old !== "auto" && old !== "play-and-record" && old !== sessionNote) { sessionNote = old; result("r0", "Audio-Kategorie umgestellt", [`vorher: ${old}`]); }
+  } catch (e) {}
+}
 async function openMic(ec) {
-  needAudio();
+  needAudio(); audioSession(true);
   const a = { echoCancellation: ec, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 } };
   if ($("inSel").value) a.deviceId = { exact: $("inSel").value };
   const s = await navigator.mediaDevices.getUserMedia({ audio: a });
@@ -304,8 +314,9 @@ let audioReady = false;
 async function allowAudio() {
   header(); needAudio();
   if (audioReady) return;
+  audioSession(true);
   const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const list = await fillInputs(); s.getTracks().forEach(t => t.stop()); audioReady = true;
+  const list = await fillInputs(); s.getTracks().forEach(t => t.stop()); if (!running) audioSession(false); audioReady = true;
   result("r0", "Audioaufnahme erlaubt", ["Eingänge: " + (list.map(d => d.label || "ohne Namen").join(", ") || "keine")], "good");
 }
 $("audioBtn").onclick = () => allowAudio().catch(e => result("r0", "Audioaufnahme nicht möglich", [`${e.name}: ${e.message}`], "bad"));
@@ -389,7 +400,7 @@ $("b2b").onclick = () => { $("rate").hidden = true; run("r2b", async () => {
   say("Hörvergleich: ohne Aufnahme"); await pattern("ohne Aufnahme");
   say("Hörvergleich: mit Aufnahme");
   const s = await openMic(false); await pattern("mit Aufnahme");
-  s.getTracks().forEach(t => t.stop());
+  s.getTracks().forEach(t => t.stop()); audioSession(false);
   say("Hörvergleich: wieder ohne Aufnahme"); await pattern("wieder ohne");
   result("r2b", "Hörvergleich abgespielt", info);
   $("rate").hidden = false;
