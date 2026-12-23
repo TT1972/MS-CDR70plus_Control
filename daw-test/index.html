@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDI- und Audio-Test</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2127; --line:#2c3038; --fg:#e8e9ec; --dim:#a0a5af; --acc:#4fb3a9; --warn:#e0a85c; --err:#ee8076; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; min-width:0; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:16px 16px 48px; }
+  h1 { font-size:22px; margin:4px 0; }
+  h2 { font-size:18px; margin:0 0 4px; }
+  p { margin:0 0 12px; color:var(--dim); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:14px; }
+  button, select { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:0 14px; font:inherit; min-height:44px; max-width:100%; }
+  button:disabled, select:disabled { opacity:.4; }
+  button.go { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px; }
+  .fields { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:10px; }
+  .fields label { display:block; font-size:14px; color:var(--dim); }
+  .fields select { display:block; width:100%; margin-top:4px; }
+  .check { display:flex; gap:10px; align-items:center; min-height:44px; }
+  .check input { width:22px; height:22px; accent-color:var(--acc); flex:none; }
+  .out { white-space:pre-line; font-variant-numeric:tabular-nums; }
+  .out:empty { display:none; }
+  .out div { border-top:1px solid var(--line); padding:8px 0; }
+  .good { color:var(--acc); } .mid { color:var(--warn); } .bad { color:var(--err); }
+  .meter { display:grid; grid-template-columns:52px 1fr; gap:8px; align-items:center; font-size:14px; margin-bottom:6px; }
+  .meter i { display:block; height:12px; border-radius:6px; background:var(--bg); overflow:hidden; }
+  .meter b { display:block; height:100%; width:0; background:var(--acc); }
+  #now { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:8px 16px; display:none; align-items:center; gap:12px; }
+  #now span { flex:1; }
+  audio { width:100%; margin-top:6px; }
+  textarea { width:100%; min-height:180px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:10px; font:13px/1.4 ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div id="now" role="status"><span id="nowtext"></span><button id="stop">Stopp</button></div>
+<main>
+<h1>MIDI- und Audio-Test</h1>
+<p>Prüft, ob dieses iPad als Grundlage für einen eigenen MIDI- und Audio-Recorder taugt. Es werden nur Noten und Geräteabfragen gesendet, keine Presets geändert.</p>
+
+<section>
+  <h2>Vorbereitung</h2>
+  <p>Am MiniFreak einen kurzen Klang ohne Attack und mit kurzem Release wählen, Arpeggiator und Sequencer aus. Delay und Hall am MS-70CDR+ ausschalten.</p>
+  <div class="row"><button class="go" id="midiBtn">MIDI verbinden</button><button id="audioBtn">Audioeingang freigeben</button></div>
+  <div class="fields">
+    <label>MIDI-Ausgang für Testnoten<select id="outSel"><option value="">nicht verbunden</option></select></label>
+    <label>MIDI-Kanal<select id="chSel"></select></label>
+    <label>Audioeingang<select id="inSel"><option value="">Standard</option></select></label>
+  </div>
+  <label class="check"><input type="checkbox" id="aum"> AUM läuft gerade (wird im Bericht vermerkt)</label>
+  <div class="out" id="r0"></div>
+</section>
+
+<section>
+  <h2>1. MIDI-Rundlauf</h2>
+  <p>Fragt jedes Gerät 60-mal nach seiner Kennung und misst die Antwortzeit. Danach wird geprüft, ob die App Noten im Voraus planen kann. Dauer unter 30 Sekunden.</p>
+  <div class="row"><button class="go run" id="b1">Rundlauf messen</button></div>
+  <div class="out" id="r1"></div>
+</section>
+
+<section>
+  <h2>2. Audioeingang</h2>
+  <p>Während der Messung auf dem MiniFreak durchgehend spielen. Zwei Durchläufe zu je 5 Sekunden: ohne und mit Echo-Unterdrückung.</p>
+  <div class="row"><button class="go run" id="b2">Eingang prüfen</button></div>
+  <div class="meter"><span>Links</span><i><b id="mL"></b></i></div>
+  <div class="meter"><span>Rechts</span><i><b id="mR"></b></i></div>
+  <div class="out" id="r2"></div>
+  <p style="margin-top:14px">Hörvergleich: Eine Tonfolge (links, rechts, helles Rauschen) läuft 4 Sekunden ohne Aufnahme, 4 mit Aufnahme und 4 wieder ohne. Lautstärke vorher niedrig einstellen.</p>
+  <div class="row"><button class="run" id="b2b">Hörvergleich starten</button></div>
+  <div class="row" id="rate" hidden><span>Klang mit Aufnahme:</span><button data-r="gleich">gleich</button><button data-r="schlechter">schlechter</button><button data-r="nur noch mono">nur mono</button><button data-r="nichts gehört">nichts gehört</button></div>
+  <div class="out" id="r2b"></div>
+</section>
+
+<section>
+  <h2>3. Versatz von Note zu Aufnahme</h2>
+  <p>Spielt 2 × 24 Noten auf dem MiniFreak und nimmt sie auf. Nicht selbst spielen. Dreimal ausführen, dann zeigt sich, ob der Versatz gleich bleibt. Dauer etwa 30 Sekunden.</p>
+  <div class="row"><button class="go run" id="b3">Versatz messen</button></div>
+  <div class="out" id="r3"></div>
+  <div id="player"></div>
+</section>
+
+<section>
+  <h2>4. Im Hintergrund und mit AUM</h2>
+  <p>Sendet 60 Sekunden lang zwei Noten pro Sekunde. Nach etwa 15 Sekunden zu AUM wechseln, 30 Sekunden dort bleiben, dann zurückkommen.</p>
+  <label class="check"><input type="checkbox" id="keep"> Audioeingang mitlaufen lassen (könnte die Seite im Hintergrund wach halten)</label>
+  <div class="row"><button class="go run" id="b4">Hintergrundtest starten</button></div>
+  <div class="out" id="r4"></div>
+  <p style="margin-top:14px">Genauer wird es, wenn AUM den Klang dabei aufnimmt. Die Datei hier laden, dann wird der tatsächliche Notenabstand gemessen.</p>
+  <div class="row"><button class="run" id="b4f">AUM-Aufnahme auswerten</button><input type="file" id="file" accept="audio/*,.wav,.caf,.aif,.aiff,.m4a" hidden></div>
+  <div class="out" id="r4f"></div>
+</section>
+
+<section>
+  <h2>Bericht</h2>
+  <p>Alle Ergebnisse als Text. Bitte kopieren und in den Projekt-Thread einfügen.</p>
+  <div class="row"><button class="go" id="copy">Bericht kopieren</button><button id="clear">Bericht leeren</button><span id="copied" role="status"></span></div>
+  <textarea id="report" readonly aria-label="Bericht"></textarea>
+</section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const INTERVAL = 500, GATE = 60, LOOKAHEAD = 150, NOTE = 84, VEL = 110;
+const KEY = "dawtest.report.v1";
+let midi = null, tsWorks = null, running = false, abort = false;
+const cleanups = new Set();
+
+/* ---------- Bericht ---------- */
+let report = "";
+try { report = localStorage.getItem(KEY) || ""; } catch (e) {}
+function showReport() { $("report").value = report; try { localStorage.setItem(KEY, report); } catch (e) {} }
+function result(box, title, lines, cls) {
+  const d = document.createElement("div");
+  const h = document.createElement("strong"); h.textContent = title; if (cls) h.className = cls;
+  d.append(h, "\n" + lines.join("\n")); $(box).append(d);
+  report += `[${new Date().toLocaleTimeString("de-DE")}] ${title}${$("aum").checked ? " (AUM läuft)" : ""}\n  ${lines.join("\n  ")}\n`;
+  showReport();
+}
+function header() {
+  if (report) return;
+  report = `MIDI- und Audio-Test, ${new Date().toLocaleString("de-DE")}\n${navigator.userAgent}\n` +
+    `Web MIDI: ${!!navigator.requestMIDIAccess}, Audioaufnahme: ${!!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)}, AudioWorklet: ${"AudioWorkletNode" in window}, audioSession: ${"audioSession" in navigator}\n`;
+}
+$("copy").onclick = async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText(report); ok = true; } catch (e) {
+    const t = $("report"); t.focus(); t.setSelectionRange(0, t.value.length);
+    try { ok = document.execCommand("copy"); } catch (e2) {}
+  }
+  $("copied").textContent = ok ? "Kopiert" : "Bitte Text markieren und von Hand kopieren";
+  setTimeout(() => $("copied").textContent = "", 4000);
+};
+$("clear").onclick = () => { report = ""; header(); showReport(); document.querySelectorAll(".out").forEach(o => o.textContent = ""); $("player").textContent = ""; };
+
+/* ---------- Statistik ---------- */
+const f1 = x => x.toFixed(1).replace(".", ",");
+const quant = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function linfit(x, y) {
+  const n = x.length, mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0;
+  for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; }
+  const b = sxx ? sxy / sxx : 0; return { b, a: my - b * mx };
+}
+// Abweichung vom gleichmäßigen Raster (Uhrendrift herausgerechnet)
+function gridJitter(idx, t) {
+  const { a, b } = linfit(idx, t), dev = t.map((v, i) => Math.abs(v - (a + b * idx[i])));
+  return { p95: quant(dev, .95), max: Math.max(...dev), step: b };
+}
+// Richtwerte, keine Norm
+const grade = ms => ms <= 5 ? ["good", "gut"] : ms <= 15 ? ["mid", "brauchbar"] : ["bad", "zu ungenau"];
+
+/* ---------- Ablaufsteuerung ---------- */
+function say(t) { $("nowtext").textContent = t; }
+async function run(box, fn) {
+  if (running) return;
+  running = true; abort = false; header();
+  document.querySelectorAll(".run").forEach(b => b.disabled = true);
+  $("now").style.display = "flex"; say("Läuft …");
+  try { await fn(); } catch (e) { result(box, "Abgebrochen", [e.message ? `${e.name}: ${e.message}` : String(e)], "bad"); }
+  for (const c of [...cleanups]) { try { await c(); } catch (e) {} }
+  cleanups.clear(); silence();
+  running = false; $("now").style.display = "none";
+  document.querySelectorAll(".run").forEach(b => b.disabled = false);
+}
+$("stop").onclick = () => { abort = true; say("Wird beendet …"); };
+const check = () => { if (abort) throw new Error("von Hand gestoppt"); };
+async function pause(ms) { const end = performance.now() + ms; while (performance.now() < end) { check(); await sleep(Math.min(100, Math.max(0, end - performance.now()))); } }
+
+/* ---------- MIDI ---------- */
+for (let i = 1; i <= 16; i++) $("chSel").add(new Option(i, i - 1));
+async function connectMidi() {
+  header();
+  if (!navigator.requestMIDIAccess) throw new Error("Dieser Browser hat kein Web MIDI. Auf dem iPad die App MIDIWeb Browser verwenden.");
+  if (midi) return;
+  midi = await navigator.requestMIDIAccess({ sysex: true });
+  midi.onstatechange = fillPorts; fillPorts();
+  result("r0", "MIDI verbunden", ["Ausgänge: " + ([...midi.outputs.values()].map(p => p.name).join(", ") || "keine"), "Eingänge: " + ([...midi.inputs.values()].map(p => p.name).join(", ") || "keine")], midi.outputs.size ? "good" : "bad");
+}
+function fillPorts() {
+  const sel = $("outSel"), old = sel.value; sel.textContent = "";
+  midi.outputs.forEach(p => { if (p.state !== "disconnected") sel.add(new Option(p.name, p.id)); });
+  if (!sel.options.length) { sel.add(new Option("kein Gerät gefunden", "")); return; }
+  const o = [...sel.options], want = o.find(x => x.value === old) || o.find(x => /mini\s?freak/i.test(x.text)) || o[0];
+  sel.value = want.value;
+}
+function outPort() {
+  let p = null;
+  if (midi) midi.outputs.forEach(o => { if (o.id === $("outSel").value) p = o; });
+  if (!p) throw new Error("Kein MIDI-Ausgang gewählt.");
+  return p;
+}
+function silence() {
+  try { const p = outPort(), c = +$("chSel").value; p.send([0x80 | c, NOTE, 0]); p.send([0xB0 | c, 123, 0]); } catch (e) {}
+}
+$("midiBtn").onclick = () => connectMidi().catch(e => result("r0", "MIDI nicht verfügbar", [e.message || String(e)], "bad"));
+
+/* Taktgeber im Worker, weil Timer der Seite stärker gedrosselt werden */
+const worker = new Worker(URL.createObjectURL(new Blob([
+  "let iv;onmessage=e=>{const d=e.data;if(d.tick){clearInterval(iv);iv=setInterval(()=>postMessage({tick:1}),d.tick)}else if(d.stop)clearInterval(iv);else setTimeout(()=>postMessage({due:d.id}),d.delay)}"
+], { type: "text/javascript" })));
+let onTick = null, dueId = 0; const dues = new Map();
+worker.onmessage = e => { if (e.data.tick) { if (onTick) onTick(); } else { const f = dues.get(e.data.due); dues.delete(e.data.due); if (f) f(); } };
+const workerWait = ms => new Promise(r => { const id = ++dueId; dues.set(id, r); worker.postMessage({ id, delay: Math.max(0, ms) }); });
+
+/* Spielt gleichmäßige Noten. planned = mit Zeitstempel im Voraus, sonst genau zum Zeitpunkt gesendet.
+   Liefert pro Note Sollzeit, Sendezeitpunkt und ob sie ausgelassen wurde. */
+async function playNotes(count, planned, onNote) {
+  const port = outPort(), c = +$("chSel").value, notes = [], t0 = performance.now() + 400;
+  const on = [0x90 | c, NOTE, VEL], off = [0x80 | c, NOTE, 0];
+  const put = (i, target) => {
+    const now = performance.now(), n = { i, target, late: now - target, skipped: now - target > INTERVAL / 2 };
+    if (!n.skipped) {
+      if (planned) { port.send(on, Math.max(now, target)); port.send(off, Math.max(now, target) + GATE); }
+      else { port.send(on); workerWait(GATE).then(() => port.send(off)); }
+    }
+    notes.push(n); if (onNote) onNote(n);
+  };
+  if (planned) {
+    let i = 0;
+    await new Promise((res, rej) => {
+      onTick = () => {
+        try { check(); while (i < count && t0 + i * INTERVAL < performance.now() + LOOKAHEAD) { put(i, t0 + i * INTERVAL); i++; } }
+        catch (e) { rej(e); return; }
+        if (i >= count) res();
+      };
+      worker.postMessage({ tick: 25 });
+    }).finally(() => { onTick = null; worker.postMessage({ stop: 1 }); });
+  } else {
+    for (let i = 0; i < count; i++) { const t = t0 + i * INTERVAL; await workerWait(t - performance.now()); check(); put(i, t); }
+  }
+  await pause(Math.max(0, t0 + count * INTERVAL - performance.now()));
+  return notes;
+}
+
+/* ---------- Test 1: Rundlauf ---------- */
+$("b1").onclick = () => run("r1", async () => {
+  await connectMidi();
+  let waiting = null;
+  const handler = e => { const d = e.data, t = performance.now(); if (waiting && d[0] === 0xF0 && d[1] === 0x7E && d[3] === 6 && d[4] === 2) { const w = waiting; waiting = null; w(t); } };
+  midi.inputs.forEach(p => p.addEventListener("midimessage", handler));
+  midi.inputs.forEach(p => { if (p.open) p.open(); });
+  cleanups.add(() => midi.inputs.forEach(p => p.removeEventListener("midimessage", handler)));
+  const ping = (port, ahead) => new Promise(res => {
+    const t0 = performance.now(), to = setTimeout(() => { waiting = null; res(null); }, 400 + ahead);
+    waiting = t => { clearTimeout(to); res(t - t0); };
+    const msg = [0xF0, 0x7E, 0x7F, 6, 1, 0xF7];
+    if (ahead) port.send(msg, t0 + ahead); else port.send(msg);
+  });
+  let any = false; tsWorks = null;
+  for (const port of midi.outputs.values()) {
+    if (port.state === "disconnected") continue;
+    say(`Frage ${port.name} ab …`);
+    let first = null; for (let i = 0; i < 3 && first === null; i++) { check(); first = await ping(port, 0); }
+    if (first === null) { result("r1", port.name, ["Keine Antwort auf die Kennungsabfrage. Für dieses Gerät ist keine Rundlaufmessung möglich, Test 3 misst es über den Ton."]); continue; }
+    any = true;
+    const rt = []; let lost = 0;
+    for (let i = 0; i < 60; i++) { check(); const r = await ping(port, 0); if (r === null) lost++; else rt.push(r); await sleep(20 + Math.random() * 40); }
+    const ahead = []; for (let i = 0; i < 10; i++) { check(); const r = await ping(port, 200); if (r !== null) ahead.push(r); await sleep(30); }
+    if (!rt.length) { result("r1", port.name, ["Antworten blieben während der Messung aus."], "bad"); continue; }
+    const m = median(rt), spread = quant(rt, .95) - m, g = grade(spread);
+    const lines = [`Antwortzeit: Median ${f1(m)} ms, 95 % unter ${f1(quant(rt, .95))} ms, längste ${f1(Math.max(...rt))} ms`, `Ohne Antwort: ${lost} von 60`];
+    if (ahead.length) {
+      const extra = median(ahead) - m, ok = extra > 150;
+      tsWorks = tsWorks || ok;
+      lines.push(ok ? `Vorausplanung funktioniert (200 ms geplant, ${f1(extra)} ms gemessen)` : `Vorausplanung wird ignoriert (200 ms geplant, ${f1(extra)} ms gemessen)`);
+    }
+    result("r1", `${port.name}: Schwankung ${g[1]}`, lines, g[0]);
+  }
+  if (!any) result("r1", "Kein Gerät hat geantwortet", ["Bitte mit Test 3 weitermachen."], "mid");
+});
+
+/* ---------- Audio ---------- */
+const AC = window.AudioContext || window.webkitAudioContext;
+// Muss direkt im Tipp auf den Knopf aufgerufen werden, sonst bleibt der Ton auf iOS gesperrt
+function newCtx() {
+  const c = new AC({ latencyHint: "interactive" }); c.resume();
+  cleanups.add(() => c.state !== "closed" && c.close());
+  return c;
+}
+function needAudio() { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Diese App erlaubt keine Audioaufnahme (getUserMedia fehlt)."); }
+async function openMic(ec) {
+  needAudio();
+  const a = { echoCancellation: ec, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 } };
+  if ($("inSel").value) a.deviceId = { exact: $("inSel").value };
+  const s = await navigator.mediaDevices.getUserMedia({ audio: a });
+  cleanups.add(() => s.getTracks().forEach(t => t.stop()));
+  return s;
+}
+async function fillInputs() {
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput"), sel = $("inSel"), old = sel.value;
+  sel.textContent = ""; sel.add(new Option("Standard", ""));
+  list.forEach((d, i) => { if (d.deviceId) sel.add(new Option(d.label || `Eingang ${i + 1}`, d.deviceId)); });
+  const o = [...sel.options], want = (old && o.find(x => x.value === old)) || o.find(x => /ams|zoom|usb/i.test(x.text));
+  if (want) sel.value = want.value;
+  return list;
+}
+let audioReady = false;
+async function allowAudio() {
+  header(); needAudio();
+  if (audioReady) return;
+  const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const list = await fillInputs(); s.getTracks().forEach(t => t.stop()); audioReady = true;
+  result("r0", "Audioaufnahme erlaubt", ["Eingänge: " + (list.map(d => d.label || "ohne Namen").join(", ") || "keine")], "good");
+}
+$("audioBtn").onclick = () => allowAudio().catch(e => result("r0", "Audioaufnahme nicht möglich", [`${e.name}: ${e.message}`], "bad"));
+
+const WORKLET = `registerProcessor("rec", class extends AudioWorkletProcessor {
+  constructor(){ super(); this.n=0; this.reset(); }
+  reset(){ this.l=new Float32Array(2048); this.r=new Float32Array(2048); this.n=0; }
+  process(inputs){
+    const i=inputs[0], ch=i.length;
+    if(this.n===0) this.f=currentFrame;
+    if(ch){ this.l.set(i[0],this.n); this.r.set(ch>1?i[1]:i[0],this.n); }
+    this.n+=128;
+    if(this.n>=2048){ this.port.postMessage({f:this.f,ch,l:this.l,r:this.r},[this.l.buffer,this.r.buffer]); this.reset(); }
+    return true;
+  }});`;
+async function recorder(ctx, stream) {
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+  const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, "rec"), mute = ctx.createGain();
+  mute.gain.value = 0; src.connect(node).connect(mute).connect(ctx.destination);
+  const rec = { chunks: [], ch: 0, clock: [], frames: 0, start: performance.now(), sr: ctx.sampleRate };
+  node.port.onmessage = e => {
+    const d = e.data; rec.chunks.push(d); rec.ch = Math.max(rec.ch, d.ch); rec.frames += 2048;
+    meter("mL", d.l); meter("mR", d.ch > 1 ? d.r : null);
+  };
+  // Paare aus Systemzeit und Audiozeit, um Noten und Aufnahme auf eine Zeitachse zu bringen
+  const iv = setInterval(() => { if (ctx.state === "running") rec.clock.push([ctx.currentTime * 1000, performance.now()]); }, 37);
+  rec.stop = async () => {
+    await sleep(100); clearInterval(iv); node.port.onmessage = null; src.disconnect(); node.disconnect();
+    stream.getTracks().forEach(t => t.stop()); meter("mL", null); meter("mR", null);
+    const n = rec.chunks.length * 2048; rec.L = new Float32Array(n); rec.R = new Float32Array(n);
+    rec.chunks.forEach((c, i) => { rec.L.set(c.l, i * 2048); rec.R.set(c.r, i * 2048); });
+    rec.f0 = rec.chunks.length ? rec.chunks[0].f : 0;
+  };
+  cleanups.add(() => clearInterval(iv));
+  return rec;
+}
+const peakOf = a => { let p = 0; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > p) p = v; } return p; };
+const db = v => v > 0 ? 20 * Math.log10(v) : -120;
+function meter(id, a) { $(id).style.width = a ? Math.max(0, Math.min(100, (db(peakOf(a)) + 60) / 60 * 100)) + "%" : "0"; }
+
+/* ---------- Test 2: Eingang ---------- */
+$("b2").onclick = () => { let ctx; run("r2", async () => {
+  ctx = newCtx(); needAudio(); await allowAudio();
+  for (const ec of [false, true]) {
+    say(`Bitte spielen: ${ec ? "mit" : "ohne"} Echo-Unterdrückung`);
+    const stream = await openMic(ec), track = stream.getAudioTracks()[0], set = track.getSettings ? track.getSettings() : {};
+    await ctx.resume();
+    const rec = await recorder(ctx, stream);
+    await pause(5000); await rec.stop();
+    const pl = db(peakOf(rec.L)), pr = db(peakOf(rec.R));
+    let diff = 0; for (let i = 0; i < rec.L.length; i++) diff = Math.max(diff, Math.abs(rec.L[i] - rec.R[i]));
+    const sigL = pl > -60, sigR = rec.ch > 1 && pr > -60;
+    const verdict = !rec.frames ? ["bad", "keine Daten"] : !sigL && !sigR ? ["bad", "kein Signal"] : rec.ch < 2 ? ["mid", "nur mono"] : sigL !== sigR ? ["mid", `nur ${sigL ? "links" : "rechts"} Signal`] : diff < 1e-5 ? ["mid", "beide Kanäle identisch"] : ["good", "Stereo"];
+    result("r2", `${ec ? "Mit" : "Ohne"} Echo-Unterdrückung: ${verdict[1]}`, [
+      `Gerät: ${track.label || "ohne Namen"}`,
+      `Kanäle: ${rec.ch} (Browser meldet ${set.channelCount ?? "nichts"}), Echo-Unterdrückung laut Browser: ${set.echoCancellation ?? "unbekannt"}`,
+      `Spitzenpegel: links ${f1(pl)} dB, rechts ${rec.ch > 1 ? f1(pr) + " dB" : "nicht vorhanden"}`,
+      `Samplerate: Eingang ${set.sampleRate ?? "unbekannt"} Hz, Verarbeitung ${ctx.sampleRate} Hz`,
+      `Empfangen: ${f1(rec.frames / ctx.sampleRate)} s in 5 s`], verdict[0]);
+    await sleep(300);
+  }
+}); };
+
+$("b2b").onclick = () => { $("rate").hidden = true; run("r2b", async () => {
+  const ctx = newCtx(); await ctx.resume();
+  const noise = ctx.createBuffer(1, ctx.sampleRate / 5, ctx.sampleRate), nd = noise.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * Math.exp(-i / nd.length * 6);
+  const info = [];
+  const pattern = async label => {
+    const probe = new AC(); info.push(`${label}: Ausgabe ${probe.sampleRate} Hz, max. ${ctx.destination.maxChannelCount} Kanäle, Zustand ${ctx.state}`); probe.close();
+    const t = ctx.currentTime + .1;
+    for (let k = 0; k < 2; k++) {
+      [-1, 1].forEach((pan, j) => {
+        const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(ctx.destination);
+        [440, 3520, 9000].forEach(f => { const o = ctx.createOscillator(), g = ctx.createGain(), s = t + k * 2 + j * .6; o.frequency.value = f; g.gain.setValueAtTime(.08, s); g.gain.exponentialRampToValueAtTime(.0005, s + .5); o.connect(g).connect(p); o.start(s); o.stop(s + .5); });
+      });
+      const n = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .2; n.buffer = noise; n.connect(g).connect(ctx.destination); n.start(t + k * 2 + 1.3);
+    }
+    await pause(4000);
+  };
+  say("Hörvergleich: ohne Aufnahme"); await pattern("ohne Aufnahme");
+  say("Hörvergleich: mit Aufnahme");
+  const s = await openMic(false); await pattern("mit Aufnahme");
+  s.getTracks().forEach(t => t.stop());
+  say("Hörvergleich: wieder ohne Aufnahme"); await pattern("wieder ohne");
+  result("r2b", "Hörvergleich abgespielt", info);
+  $("rate").hidden = false;
+}); };
+$("rate").onclick = e => { const r = e.target.dataset.r; if (r) { result("r2b", "Klang mit Aufnahme: " + r, ["Eigene Beurteilung"], r === "gleich" ? "good" : "mid"); $("rate").hidden = true; } };
+
+/* ---------- Toneinsätze ---------- */
+// Erster Sample im Bereich über der Schwelle, oder -1. from/to in Samples.
+function firstOver(x, from, to, thr) { for (let i = Math.max(0, from); i < Math.min(x.length, to); i++) if (Math.abs(x[i]) > thr) return i; return -1; }
+const louder = (l, r) => peakOf(r) > peakOf(l) ? r : l;
+
+function onsetsLive(rec, notes) {
+  const x = louder(rec.L, rec.R), sr = rec.sr, fit = linfit(rec.clock.map(c => c[1]), rec.clock.map(c => c[0]));
+  const toSample = t => Math.round((fit.a + fit.b * t) / 1000 * sr) - rec.f0;
+  const res = [];
+  const s0 = toSample(notes[0].target), floor = peakOf(x.subarray(Math.max(0, s0 - Math.round(.55 * sr)), Math.max(0, s0 - Math.round(.2 * sr))));
+  for (const n of notes) {
+    if (n.skipped) continue;
+    const s = toSample(n.target), a = s - Math.round(.19 * sr), b = s + Math.round(.29 * sr);
+    if (a < 0 || b > x.length) continue;
+    const pk = peakOf(x.subarray(a, b)), thr = Math.max(pk * .2, floor * 3);
+    if (pk < .001 || pk <= thr) continue;
+    const o = firstOver(x, a, b, thr);
+    if (o < 0 || o - a < .002 * sr) continue;       // Vorgänger klingt noch nach
+    res.push({ i: n.i, t: o / sr * 1000, off: (o - s) / sr * 1000 });
+  }
+  return res;
+}
+
+function wavUrl(L, R, sr) {
+  const n = L.length, b = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); b.setUint32(4, 36 + n * 4, true); w(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true);
+  b.setUint32(24, sr, true); b.setUint32(28, sr * 4, true); b.setUint16(32, 4, true); b.setUint16(34, 16, true); w(36, "data"); b.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) [L[i], R[i]].forEach((v, c) => b.setInt16(44 + i * 4 + c * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+  return URL.createObjectURL(new Blob([b.buffer], { type: "audio/wav" }));
+}
+
+/* ---------- Test 3: Versatz ---------- */
+let lastUrl = null;
+$("b3").onclick = () => run("r3", async () => {
+  const ctx = newCtx(); await connectMidi(); outPort(); await allowAudio();
+  for (const planned of [true, false]) {
+    say(planned ? "Noten im Voraus geplant …" : "Noten direkt gesendet …");
+    const stream = await openMic(false); await ctx.resume();
+    const rec = await recorder(ctx, stream);
+    await pause(1000);
+    const notes = await playNotes(24, planned);
+    await rec.stop();
+    const name = planned ? "Im Voraus geplant" : "Direkt gesendet";
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = wavUrl(rec.L, rec.R, rec.sr);
+    const a = document.createElement("audio"); a.controls = true; a.src = lastUrl; $("player").replaceChildren("Letzte Aufnahme:", a);
+    if (rec.clock.length < 10) { result("r3", `${name}: keine Auswertung`, ["Die Audio-Uhr lief nicht."], "bad"); continue; }
+    const on = onsetsLive(rec, notes);
+    if (on.length < 12) { result("r3", `${name}: zu wenige Toneinsätze erkannt`, [`${on.length} von 24 Noten. Pegel prüfen, kürzeren Release wählen, MIDI-Kanal und Audioeingang prüfen.`, `Spitzenpegel ${f1(db(Math.max(peakOf(rec.L), peakOf(rec.R))))} dB`], "bad"); continue; }
+    const j = gridJitter(on.map(o => o.i), on.map(o => o.t)), off = on.map(o => o.off), g = grade(j.p95), m = median(off);
+    const lines = [`Versatz: Median ${f1(m)} ms (von ${f1(Math.min(...off))} bis ${f1(Math.max(...off))} ms)`,
+      `Abweichung vom Raster: 95 % unter ${f1(j.p95)} ms, größte ${f1(j.max)} ms`, `Ausgewertet: ${on.length} von 24 Noten`];
+    if (planned && m < -20) lines.push("Der Ton kommt vor der Sollzeit. Die App ignoriert also die Vorausplanung.");
+    result("r3", `${name}: Timing ${g[1]}`, lines, g[0]);
+  }
+});
+
+/* ---------- Test 4: Hintergrund ---------- */
+$("b4").onclick = () => run("r4", async () => {
+  const keep = $("keep").checked, ctx = keep ? newCtx() : null;
+  await connectMidi(); outPort();
+  let rec = null;
+  if (keep) { await allowAudio(); const s = await openMic(false); await ctx.resume(); rec = await recorder(ctx, s); }
+  let hiddenAt = document.hidden ? performance.now() : null, hiddenMs = 0; const states = [], away = [];
+  const vis = () => { if (document.hidden) hiddenAt = performance.now(); else if (hiddenAt !== null) { away.push([hiddenAt, performance.now()]); hiddenMs += performance.now() - hiddenAt; hiddenAt = null; } };
+  document.addEventListener("visibilitychange", vis); cleanups.add(() => document.removeEventListener("visibilitychange", vis));
+  if (ctx) ctx.onstatechange = () => states.push(ctx.state);
+  const planned = tsWorks !== false;
+  const notes = await playNotes(120, planned, n => { say(`Note ${n.i + 1} von 120. Jetzt ${n.i < 30 ? "gleich " : ""}zu AUM wechseln und zurückkommen.`); n.at = performance.now(); });
+  if (hiddenAt !== null) { away.push([hiddenAt, performance.now()]); hiddenMs += performance.now() - hiddenAt; }
+  // Nach Sollzeit zuordnen: angehaltene Seiten holen Noten erst nach der Rückkehr nach
+  for (const n of notes) n.hidden = away.some(([a, b]) => n.target >= a && n.target <= b);
+  if (rec) await rec.stop();
+  const part = (label, list) => {
+    if (!list.length) return `${label}: keine Noten`;
+    const sent = list.filter(n => !n.skipped), lateBy = sent.map(n => Math.max(0, n.late));
+    return `${label}: ${list.length - sent.length} von ${list.length} Noten ausgefallen` + (sent.length ? `, Verspätung beim Senden 95 % unter ${f1(quant(lateBy, .95))} ms, größte ${f1(Math.max(...lateBy))} ms` : "");
+  };
+  const gap = Math.max(...notes.slice(1).map((n, i) => n.at - notes[i].at)), skipped = notes.filter(n => n.skipped).length;
+  const lateMax = Math.max(0, ...notes.filter(n => !n.skipped).map(n => n.late)), wasAway = hiddenMs > 3000;
+  const g = skipped || lateMax > 15 ? ["bad", "Aussetzer"] : !wasAway ? ["mid", "ohne Aussetzer, Seite war aber nicht im Hintergrund"] : lateMax > 5 ? ["mid", "brauchbar"] : ["good", "läuft weiter"];
+  const lines = [`Verfahren: ${planned ? "im Voraus geplant" : "direkt gesendet"}, Audioeingang ${keep ? "an" : "aus"}`, `Seite im Hintergrund: ${f1(hiddenMs / 1000)} s`,
+    part("Sichtbar", notes.filter(n => !n.hidden)), part("Im Hintergrund", notes.filter(n => n.hidden)), `Größte Lücke zwischen zwei Noten: ${Math.round(gap)} ms (Soll 500)`];
+  if (rec) lines.push(`Audio empfangen: ${f1(rec.frames / rec.sr)} s in ${f1((performance.now() - rec.start) / 1000)} s` + (states.length ? `, Zustandswechsel: ${states.join(", ")}` : ""));
+  result("r4", `Hintergrundtest: ${g[1]}`, lines, g[0]);
+});
+
+$("b4f").onclick = () => $("file").click();
+$("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (!f) return; run("r4f", async () => {
+  say("Datei wird ausgewertet …");
+  const ctx = newCtx(), buf = await ctx.decodeAudioData(await f.arrayBuffer()), sr = buf.sampleRate;
+  const x = louder(buf.getChannelData(0), buf.getChannelData(buf.numberOfChannels > 1 ? 1 : 0));
+  // Blockspitzen: Schwelle relativ zu den lautesten Tönen, danach 300 ms Sperre
+  const hop = Math.round(sr / 500), env = []; for (let i = 0; i + hop <= x.length; i += hop) env.push(peakOf(x.subarray(i, i + hop)));
+  const thr = Math.max(quant(env, .98) * .2, .001), t = [];
+  for (let i = 0, last = -1e9; i < env.length; i++) if (env[i] > thr && i * hop - last > .3 * sr) { const o = firstOver(x, i * hop, (i + 1) * hop, thr); if (o >= 0) { t.push(o / sr * 1000); last = o; } }
+  if (t.length < 8) throw new Error(`Nur ${t.length} Toneinsätze gefunden. Pegel und Aufnahme prüfen.`);
+  const idx = [0]; for (let i = 1; i < t.length; i++) idx.push(idx[i - 1] + Math.max(1, Math.round((t[i] - t[i - 1]) / INTERVAL)));
+  const j = gridJitter(idx, t), missing = idx[idx.length - 1] + 1 - t.length, g = grade(j.p95);
+  result("r4f", `AUM-Aufnahme: Timing ${g[1]}${missing ? `, ${missing} Noten fehlen` : ""}`, [`${t.length} Toneinsätze in ${f1(buf.duration)} s, ${sr} Hz`,
+    `Abweichung vom Raster: 95 % unter ${f1(j.p95)} ms, größte ${f1(j.max)} ms`, `Mittlerer Notenabstand ${j.step.toFixed(2).replace(".", ",")} ms (Soll 500)`], missing ? "bad" : g[0]);
+}); };
+
+header(); showReport();
+</script>
+</body>
+</html>
