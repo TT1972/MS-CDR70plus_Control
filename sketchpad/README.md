@@ -65,10 +65,21 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 ### Mixer
 **Mixer** at the bottom shows one vertical fader per track. It sets the volume of every track that is not played by the MiniFreak, also during playback. Recordings go from −30 to +18 dB (peaks are rounded off softly), guide sounds up to +3.5 dB. Double tap a fader for 0 dB. **M** and **S** below each fader are the same mute and solo as in the track list. “Use audio” lets you hear the recording of the selected track as well.
 
+## Loops view
+**Loops** at the bottom opens a second view of the same project, in which every track has its own loop length, for example bass 1 bar, chords 4 bars, lead 3 bars. All loops start together and each repeats on its own. The sketch view, its loop and its recordings stay as they are; the notes are shared.
+- **Length:** drag the white grip, or tap − and +, in whole bars. A longer loop shows the notes that follow in the track, if there are any.
+- **Edit**, or a tap on the bar, opens the track in the piano roll with all tools. The loop slider and the “Bars” button there set only this track's loop, also its start and in beats. “‹ Loops” goes back.
+- **●** in the overview opens the selected track and records into its loop.
+- **Make audio** records exactly this loop from the MiniFreak and the pedal. The tail rings on into the next pass. The notes stay, so you can change them and tap **Renew audio** (orange) afterwards. “Make all audio” does it for every track that needs it.
+- In the overview, loops with audio play their audio and are drawn as a waveform. The selected track plays on the MiniFreak while it has no audio, and always while it is open for editing. All others use the guide sound.
+- If you change the length, start or tempo, the audio no longer fits and the notes play instead. Changing it back makes the audio usable again.
+- “‹ Sketch” returns to the sketch view. The app reopens in the view you used last.
+
 ## Projects and export
 Tap the project name.
 - **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
+- From the Loops view, the DAWproject contains every track as a looped clip of its own length, with the audio cut to exactly one pass and its tail laid over the beginning. The MIDI file contains the repetitions written out. Both run until all loops start together again, at most 64 bars.
 - **Project file**: backup, without audio. The recordings can be made again from the notes.
 
 Projects and recordings are kept only in the browser on this device. They are lost if the browser app is deleted or its data is cleared.
@@ -79,4 +90,4 @@ Projects and recordings are kept only in the browser on this device. They are lo
 - Undo and redo work until you reload or leave the page.
 
 ## Tested so far
-Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet.
+Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet. The Loops view has only been tested with simulated devices.
