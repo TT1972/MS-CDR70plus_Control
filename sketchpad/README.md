@@ -9,7 +9,7 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 - Each track stores a MiniFreak preset number and an MS-70CDR+ patch number. Selecting the track recalls both. Without a patch, all pedal effects are switched off and come back exactly as they were when you select a track with a patch. To prevent that, tick “Leave the pedal as it is” in the track's Sound sheet.
 - **●** records after a one bar count-in. With Loop on, every pass adds to the track. The velocity you play is recorded for each note. Pitch bend, controllers and aftertouch are recorded too.
 - Tap the “Bars” button next to Loop to set the loop length and start, or drag in the ruler. Tap the ruler to move the start position.
-- Tap the tempo to let the MiniFreak follow the app (MIDI clock while playing), or to take over the MiniFreak's tempo.
+- Tap the tempo to let the MiniFreak follow the app (MIDI clock, also while stopped), or to take over the MiniFreak's tempo.
 - Settings > Stop at the end of the bar: playback and recording finish the current bar. Tap twice to stop at once.
 - “MS-70 ›” opens the pedal app, “DAW” brings you back. Playback stops, the project is saved, the undo history is lost.
 
