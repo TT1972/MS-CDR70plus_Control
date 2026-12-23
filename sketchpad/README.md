@@ -62,7 +62,7 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 - **Level:** recordings are raised to the same peak level automatically.
 
 ### Mixer
-**Mixer** at the bottom sets the volume of every track that is not played by the MiniFreak, also during playback. Recordings go from −30 to +18 dB (peaks are rounded off softly), guide sounds up to +3.5 dB. “Play its audio instead” lets you hear the recording of the selected track as well.
+**Mixer** at the bottom shows one vertical fader per track. It sets the volume of every track that is not played by the MiniFreak, also during playback. Recordings go from −30 to +18 dB (peaks are rounded off softly), guide sounds up to +3.5 dB. Double tap a fader for 0 dB. “Use audio” lets you hear the recording of the selected track as well.
 
 ## Projects and export
 Tap the project name.
