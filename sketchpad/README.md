@@ -20,7 +20,7 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 | Draw | Tap to add, drag to set the length, tap a note to delete it |
 | Select | Drag a frame, tap notes to add or remove them |
 
-Two fingers always scroll and zoom. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
+Two fingers always scroll and zoom. The dark bar “−1” before bar 1 is only free space, it cannot hold notes. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
 ## Audio
 Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input (chosen automatically if its name contains AMS, Zoom or USB) until the sound has faded out, at most 6 seconds after the end.
