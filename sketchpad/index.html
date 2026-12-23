@@ -149,7 +149,7 @@
 <div class="overlay" id="ovTempo"><div class="sheet">
   <div class="shead"><h2>Tempo and length</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="bpm">Tempo (BPM)</label><div class="r"><button data-bpm="-1">−</button><input type="number" id="bpm" min="30" max="240" step="0.1" inputmode="decimal"><button data-bpm="1">+</button><button id="tap">Tap</button></div></div>
-  <div class="fld"><span class="lb">MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> MiniFreak follows this tempo</label><p>Sends MIDI clock while playing. On the MiniFreak, set Utility &gt; Sync &gt; Clock Source to USB or Auto. If its sequencer or arpeggiator starts by itself, turn off Transport Receive there.</p>
+  <div class="fld"><span class="lb">MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> MiniFreak follows this tempo</label><p>Sends MIDI clock all the time, also while stopped. On the MiniFreak, set Utility &gt; Sync &gt; Clock Source to USB or Auto. <b id="mfrep"></b> If its sequencer or arpeggiator starts by itself, turn off Transport Receive there.</p>
     <div class="r" style="margin-top:10px"><button id="mftempo"></button></div><p id="mfthint"></p></div>
   <div class="fld"><label class="lb" for="bars">Length (bars)</label><div class="r"><button data-bars="-1">−</button><input type="number" id="bars" min="1" max="256" inputmode="numeric"><button data-bars="1">+</button></div><p>With Loop off, recording extends the length automatically.</p></div>
   <div class="fld"><label class="lb" for="sig">Beats per bar</label><div class="r"><select id="sig"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div></div>
@@ -413,14 +413,14 @@ async function start(rec, print) {
   Object.assign(E, { on: true, rec, segs: [{ perf: t0, song: E.start, bpm: S.bpm, pass: 0 }], head: E.start, offs: [], sent: [], stopAt: null, barStop: null, first: t0, src: [] });
   E.open.clear();
   if (cfg.clock) synth([0xFA], t0);
-  worker.postMessage({ tick: 20 }); tick(); wake(true); top1(); raf();
+  tickRate(); tick(); wake(true); top1(); raf();
 }
 function stop() {
   E.gen++; E.starting = false; if (!E.on) return;
   const now = performance.now(); if (E.rec) endTake(now);
   E.on = false; E.rec = false; sendGen++; for (const x of E.src) try { x.src.stop(ac.currentTime + .03); } catch (e) {} E.src = [];
-  if (E.print) { E.start = E.back; E.print = null; } worker.postMessage({ tick: 0 });
-  try { if (mfOut && mfOut.clear) mfOut.clear(); } catch (e) {}
+  if (E.print) { E.start = E.back; E.print = null; } tickRate();
+  try { if (mfOut && mfOut.clear) { mfOut.clear(); clkAt = now; } } catch (e) {}
   const ps = new Set(E.offs.map(o => o.p));
   // Notes already planned may still start, so end them twice
   for (const at of [0, now + LOOK + 20]) { for (const p of ps) send(mfOut, [0x80 | ch(), p, 0], at || undefined); send(mfOut, [0xB0 | ch(), 64, 0], at || undefined); send(mfOut, [0xB0 | ch(), 123, 0], at || undefined); }
@@ -443,7 +443,17 @@ function toggleRec() {
 }
 function locate(b) { E.start = clamp(b, 0, songLen() - MIN); if (E.on && !E.rec) { stop(); start(false); } else need = true; }
 function retempo() { if (!E.on) return; const s = E.segs[E.segs.length - 1]; if (s.bpm === S.bpm) return; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: E.head, bpm: S.bpm, pass: s.pass }); }
+// MIDI clock runs all the time while the synth follows, so that it shows the tempo before playback starts.
+// Outside of playback and during the count-in it comes from here, during playback from schedule().
+let clkAt = 0;
+function idleClock() {
+  if (!cfg.clock || !mfOut) return;
+  const now = performance.now(), p = 2500 / S.bpm, hor = Math.min(now + LOOK, E.on ? E.first - p / 2 : Infinity);
+  for (let t = Math.max(clkAt + p, now + 2); t < hor; t += p) { synth([0xF8], t); clkAt = t; }
+}
+const tickRate = () => worker.postMessage({ tick: E.on || cfg.clock ? 20 : 0 });
 function tick() {
+  if (!E.on || performance.now() < E.first) idleClock();
   if (!E.on) return;
   syncAudio(); const now = performance.now(), hor = now + LOOK;
   // After a forced pause (app in background) resume here instead of catching up
@@ -494,7 +504,7 @@ function schedule(s, a, b, end, perf) {
     }
   }
   if (cfg.click && !E.print) for (let k = Math.ceil(a - 1e-6); k < b - 1e-6; k++) clickAt(perf(k), k % S.sig === 0);
-  if (cfg.clock) for (let k = Math.ceil(a * 24 - 1e-4); k < b * 24 - 1e-4; k++) synth([0xF8], perf(k / 24));
+  if (cfg.clock) for (let k = Math.ceil(a * 24 - 1e-4); k < b * 24 - 1e-4; k++) { clkAt = perf(k / 24); synth([0xF8], clkAt); }
 }
 
 /* ===== audio takes ===== */
@@ -619,7 +629,7 @@ let clk = [];                                       // clock ticks from the synt
 const clkBpm = () => { const n = clk.length; if (n < 25 || performance.now() - clk[n - 1] > 1000) return null; const v = Math.round(600000 * (n - 1) / 24 / (clk[n - 1] - clk[0])) / 10, w = Math.round(v); return Math.abs(v - w) <= .15 ? w : v; };
 function onKeys(ev) {
   const d = ev.data, st = d[0] & 0xF0, now = performance.now(), ts = ev.timeStamp, t = ts > 0 && Math.abs(now - ts) < 100 ? ts : now;
-  if (d[0] === 0xF8 && !(E.on && cfg.clock)) { if (clk.length && t - clk[clk.length - 1] > 300) clk = []; clk.push(t); if (clk.length > 97) clk.shift(); }
+  if (d[0] === 0xF8) { if (clk.length && t - clk[clk.length - 1] > 300) clk = []; clk.push(t); if (clk.length > 97) clk.shift(); }
   if (d[0] >= 0xF0) return;
   if (mfOut && mfIn && mfIn.name !== mfOut.name && st !== 0xC0) send(mfOut, [st | ch(), ...d.slice(1)]);
   if (st === 0xB0 && d[1] === 0) { bankIn = d[2]; return; }
@@ -908,7 +918,7 @@ $("llen").onchange = () => setLoop(S.ls, parseFloat($("llen").value.replace(",",
 document.querySelectorAll("[data-ll]").forEach(b => b.onclick = () => setLoop(S.ls, +b.dataset.ll * S.sig)); $("lall").onclick = () => setLoop(0, songLen());
 
 /* tempo sheet */
-function mfTempo() { const v = clkBpm(); $("mftempo").disabled = v === null; $("mftempo").textContent = v === null ? "Use the MiniFreak's tempo" : `Use the MiniFreak's tempo (${v})`; $("mfthint").textContent = v === null ? "No clock received. To use this, turn on Utility > Sync > Clock Send on the MiniFreak." : ""; }
+function mfTempo() { const v = clkBpm(); $("mftempo").disabled = v === null; $("mftempo").textContent = v === null ? "Use the MiniFreak's tempo" : `Use the MiniFreak's tempo (${v})`; $("mfthint").textContent = v === null ? "No clock received. To use this, turn on Utility > Sync > Clock Send on the MiniFreak." : ""; $("mfrep").textContent = cfg.clock && v !== null ? `The MiniFreak reports ${v} BPM.` : ""; }
 setInterval(() => { if ($("ovTempo").classList.contains("open")) mfTempo(); }, 500);
 $("mftempo").onclick = () => { const v = clkBpm(); if (v) setBpm(v); };
 $("tempo").onclick = () => { $("sClock").checked = cfg.clock; mfTempo(); $("bpm").value = +S.bpm.toFixed(1); $("bars").value = S.bars; $("sig").value = S.sig; $("bars").disabled = $("sig").disabled = E.rec; openO("ovTempo"); };
@@ -977,7 +987,7 @@ function settings() { $("chan").value = cfg.ch; $("recq").value = cfg.recq; if (
 $("set").onclick = () => { settings(); openO("ovSet"); }; $("connect").onclick = connect;
 $("selOut").onchange = () => { stop(); cfg.out = $("selOut").value; saveCfg(); mfNow = null; ports(); }; $("selIn").onchange = () => { cfg.inp = $("selIn").value; saveCfg(); ports(); };
 const bind = (id, k, get) => $(id).addEventListener("change", () => { if (k === "ch" || k === "clock" || k === "direct") stop(); cfg[k] = get($(id)); saveCfg(); });
-bind("chan", "ch", e => +e.value); bind("recq", "recq", e => +e.value); bind("sCount", "count", e => e.checked); bind("sStop", "stopBar", e => e.checked); bind("sRecall", "recall", e => e.checked); bind("sClock", "clock", e => e.checked); bind("sDirect", "direct", e => e.checked); bind("vClick", "vClick", e => +e.value); bind("vGuide", "vGuide", e => +e.value);
+bind("chan", "ch", e => +e.value); bind("recq", "recq", e => +e.value); bind("sCount", "count", e => e.checked); bind("sStop", "stopBar", e => e.checked); bind("sRecall", "recall", e => e.checked); bind("sClock", "clock", e => e.checked); $("sClock").addEventListener("change", () => { clk = []; tickRate(); }); bind("sDirect", "direct", e => e.checked); bind("vClick", "vClick", e => +e.value); bind("vGuide", "vGuide", e => +e.value);
 document.querySelectorAll("[data-lat]").forEach(b => b.onclick = () => { cfg.lat = clamp(latency() + +b.dataset.lat, 0, 140); saveCfg(); settings(); }); $("lata").onclick = () => { cfg.lat = null; saveCfg(); settings(); }; $("latc").onclick = calibrate;
 
 /* projects sheet */
@@ -1055,7 +1065,7 @@ let lock = null;
 async function wake(on) { try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request("screen"); else if (lock) { lock.release(); lock = null; } } catch (e) {} }
 $("grid").value = cfg.grid; $("strength").value = cfg.strength;
 { let p = null; try { p = cfg.last && sanitize(lsGet("sketch.p." + cfg.last, null)); } catch (e) {} size(); useProject(p || newProject("Sketch 1")); }
-raf(); connect(); tidyTakes();
+raf(); connect(); tidyTakes(); tickRate();
 </script>
 </body>
 </html>
