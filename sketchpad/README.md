@@ -21,7 +21,7 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 | Draw | Tap to add, drag to set the length, tap a note to delete it |
 | Select | Drag a frame, tap notes to add or remove them |
 
-Two fingers always scroll and zoom. The dark bar “−1” before bar 1 is only free space, it cannot hold notes. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
+Two fingers always scroll and zoom. Scroll past bar 1 to see an empty dark bar “−1”, which makes the first notes easier to grab. It cannot hold notes. |◀ hides it again. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
 ## Notes and chords
 The bottom bar names the notes you play and the chord they form, for example “Am7  A2 C3 E3 G3”. During playback it shows the selected track, as long as you do not play yourself. Octaves follow Arturia's convention (middle C is C3), B is the German H. A slash marks a different lowest note: “C/E”. Several names can be right for the same notes, the lowest note decides then. Without a known chord, only the notes are shown.
