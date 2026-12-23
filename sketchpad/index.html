@@ -77,7 +77,7 @@
     #mid { flex-direction:column; }
     #tracks { width:auto; flex-direction:row; border-right:0; border-bottom:1px solid var(--line); }
     .trk { width:228px; }
-    #add, #mix { flex:none; }
+    #add { flex:none; }
   }
 </style>
 </head>
@@ -114,6 +114,7 @@
   <button id="dn" aria-label="Semitone down">−1</button><button id="up" aria-label="Semitone up">+1</button>
   <button id="odn">Oct −</button><button id="oup">Oct +</button>
   <div id="velwrap"><label for="vel">Velocity</label><input type="range" id="vel" min="1" max="127" value="100"><span id="velv"></span></div>
+  <button id="mix">Mixer</button>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
   <span id="ver" style="margin-left:auto;color:var(--dim);font-size:13px">v12</span>
 </div>
@@ -882,7 +883,6 @@ function tracks() {
     const st = takeState(t); mk("Audio", st === "ok", "a" + (st === "old" || st === "tempo" ? " old" : ""), () => { pickTrack(i); audioSheet(); openO("ovAudio"); }, "Audio of " + t.name + ({ ok: ", recorded", old: ", outdated", tempo: ", recorded at another tempo" }[st] || "")); d.append(a, b, r); box.append(d);
   });
   const add = document.createElement("button"); add.id = "add"; add.textContent = "+ Track"; add.onclick = () => { snap(); S.tracks.push(newTrack("Track " + (S.tracks.length + 1), S.tracks.length)); pickTrack(S.tracks.length - 1); changed(); }; box.append(add);
-  const mx = document.createElement("button"); mx.id = "mix"; mx.textContent = "Mixer"; mx.onclick = () => { mixer(); openO("ovMix"); }; box.append(mx);
 }
 function pickTrack(i) {
   if (printing) return;
@@ -972,6 +972,7 @@ function mixer() {
     if (live(t, i)) { r.disabled = true; if (hasTake(t)) { const b = el("button", "", "Play its audio instead"); b.onclick = () => { stop(); t.useAudio = true; changed(); mixer(); }; d.append(b); } }
   });
 }
+$("mix").onclick = () => { mixer(); openO("ovMix"); };
 $("mxplay").onclick = () => $("play").click();
 
 /* audio sheet */
@@ -979,7 +980,7 @@ const stale = () => S.tracks.filter(t => t.notes.length && takeState(t) !== "ok"
 function inputMenu(now) { const s = $("auin"); s.textContent = ""; inputs.forEach((d, i) => s.add(new Option(d.label || "Input " + (i + 1), d.label))); const pick = now || inputs.find(d => d.label === cfg.inDev) || inputs.find(d => /ams|zoom|usb/i.test(d.label)); if (!inputs.length || !pick) s.add(new Option("Chosen at the first recording", "")); s.value = pick ? pick.label : ""; }
 function audioSheet() {
   const t = cur(), st = takeState(t), n = stale().length; $("auh").textContent = "Audio: " + t.name; $("aust").textContent = { none: "No recording yet. The guide sound plays instead while another track is selected.", ok: "The recording is up to date.", old: "Notes or sound have changed since the recording.", tempo: hasTake(t) ? `Recorded at ${+t.audio.bpm.toFixed(1)} BPM. At another tempo the guide sound plays instead.` : "" }[st];
-  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !t.notes.length; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !t.audio; $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(t.audio.id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer below the track list.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
+  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !t.notes.length; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !t.audio; $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(t.audio.id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer at the bottom.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
 }
 $("aurec").onclick = () => printTracks([cur()]); $("auall").onclick = () => printTracks(stale()); $("prc").onclick = cancelPrint; $("aumes").onclick = measureInput;
 $("audel").onclick = () => { if (!noRec()) return; stop(); snap(); cur().audio = null; changed(); tracks(); audioSheet(); toast("Recording removed. Undo brings it back."); };
