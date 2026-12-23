@@ -27,6 +27,7 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 - Zoom AMS-44: LOOPBACK off, mode MUSIC.
 - An orange button marks a recording that no longer fits: notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
 - The input delay is corrected. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
+- Recordings are raised to the same peak level automatically. Below the track list, **Mixer** sets the volume of every recording, also during playback (up to +18 dB, peaks are rounded off softly). The Bitwig export carries the volume over, up to +6 dB.
 - Stay in the app while recording.
 - Recordings are kept in this browser only. They are part of the DAWproject export, not of the project file.
 
