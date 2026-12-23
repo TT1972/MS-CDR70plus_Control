@@ -12,6 +12,7 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 - Tap the tempo to let the MiniFreak follow the app (MIDI clock, also while stopped), or to take over the MiniFreak's tempo.
 - Settings > Stop at the end of the bar: playback and recording finish the current bar. Tap twice to stop at once.
 - “MS-70 ›” opens the pedal app, “DAW” brings you back. Playback stops, the project is saved, the undo history is lost.
+- The small arrow at the bottom right reloads the page, for example to get a new version. The project is kept, the undo history is lost.
 
 ## Piano roll
 | Tool | One finger |

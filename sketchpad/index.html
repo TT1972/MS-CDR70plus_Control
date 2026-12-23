@@ -48,6 +48,7 @@
   #cv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
   #bottom { border-top:1px solid var(--line); }
   #bottom .sep { width:1px; height:28px; background:var(--line); }
+  #verbox { margin-left:auto; display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--dim); font-size:13px; line-height:1; } #reload { min-height:0; width:44px; height:32px; padding:0; display:flex; align-items:center; justify-content:center; } #reload:disabled svg { animation:turn 1s linear infinite; } @keyframes turn { to { transform:rotate(360deg); } }
   #chord { flex:1 1 0; min-width:0; min-height:24px; padding-left:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; color:var(--dim); } #chord b { font-size:20px; color:var(--fg); } #chord.off { opacity:.45; }
   #velwrap { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--dim); }
   #vel { width:120px; }
@@ -118,7 +119,7 @@
   <button id="mix">Mixer</button>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <span id="ver" style="margin-left:auto;color:var(--dim);font-size:13px">v13</span>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v14</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -1001,6 +1002,13 @@ function mixer() {
     if (live(t, i)) { r.disabled = true; if (hasTake(t)) { const b = el("button", "", "Play its audio instead"); b.onclick = () => { stop(); t.useAudio = true; changed(); mixer(); }; d.append(b); } }
   });
 }
+// Fetches the page past the browser cache first, so that the reload shows the newest version. Without a connection nothing happens.
+$("reload").onclick = async () => {
+  if (!noRec() || printing) return; $("reload").disabled = true;
+  try { const a = await fetch(location.pathname, { cache: "reload", signal: AbortSignal.timeout(8000) }); if (!a.ok) throw 0; await a.text(); } catch (e) { $("reload").disabled = false; toast("No connection. The page was not reloaded."); return; }
+  if (E.rec || printing) { $("reload").disabled = false; return; }
+  stop(); saveNow(); location.reload();
+};
 $("mix").onclick = () => { mixer(); openO("ovMix"); };
 $("mxplay").onclick = () => $("play").click();
 
