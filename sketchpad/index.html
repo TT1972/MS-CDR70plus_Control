@@ -122,11 +122,12 @@
   <button id="dup">Duplicate</button>
   <button id="dn" aria-label="Semitone down">−1</button><button id="up" aria-label="Semitone up">+1</button>
   <button id="odn">Oct −</button><button id="oup">Oct +</button>
+  <button id="ml" aria-label="Move left by one grid step">◀&#xFE0E;</button><button id="mr" aria-label="Move right by one grid step">▶&#xFE0E;</button>
   <div id="velwrap"><label for="vel">Velocity</label><input type="range" id="vel" min="1" max="127" value="100"><span id="velv"></span></div>
   <button id="mix">Mixer</button>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v19</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v20</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -912,6 +913,14 @@ $("dup").onclick = () => { const a = [...sel], lo = Math.min(...a.map(n => n.t))
   edit(() => { const c = fit.map(n => ({ t: r960(n.t + span), d: Math.min(n.d, songLen() - n.t - span), p: n.p, v: n.v })); cur().notes.push(...c); sel = new Set(c); }); if (fit.length < a.length) toast((a.length - fit.length) + " notes did not fit"); };
 function shift(d) { const a = [...sel]; if (a.some(n => n.p + d < 0 || n.p + d > 127)) return; edit(() => a.forEach(n => n.p += d)); audition(a[0].p, a[0].v); }
 $("up").onclick = () => shift(1); $("dn").onclick = () => shift(-1); $("oup").onclick = () => shift(12); $("odn").onclick = () => shift(-12);
+// Left or right by one grid step (a 1/64 note without a grid). The spacing stays, the project's ends stop the move
+function nudge(dir) {
+  const a = [...sel], q = gridVal() || .0625, lo = Math.min(...a.map(n => n.t)), room = Math.min(...a.map(n => songLen() - n.t - n.d)), dt = dir < 0 ? -Math.min(q, lo) : Math.min(q, Math.max(0, room));
+  if (Math.abs(dt) < 1e-6) { toast(dir < 0 ? "Already at the start." : "Already at the end."); return; }
+  edit(() => a.forEach(n => n.t = r960(n.t + dt)));
+  const x = bx(lo + dt), end = bx(Math.max(...a.map(n => n.t + n.d))); if (dir < 0 && x < KW || dir > 0 && end > V.w) { V.x += dt; bound(); }
+}
+$("ml").onclick = () => nudge(-1); $("mr").onclick = () => nudge(1);
 let velSnap = false;
 $("vel").oninput = () => { const v = +$("vel").value; $("velv").textContent = v; if (!sel.size) return; if (!velSnap) { velSnap = true; snap(); } sel.forEach(n => n.v = v); changed(); };
 $("vel").onchange = () => { velSnap = false; };
@@ -923,7 +932,7 @@ $("grid").onchange = () => { cfg.grid = +$("grid").value; saveCfg(); need = true
 /* ===== interface ===== */
 function buttons() {
   document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool));
-  ["del", "dup", "up", "dn", "oup", "odn"].forEach(i => $(i).disabled = !sel.size); $("quant").textContent = sel.size ? `Quantize (${sel.size})` : "Quantize";
+  ["del", "dup", "up", "dn", "oup", "odn", "ml", "mr"].forEach(i => $(i).disabled = !sel.size); $("quant").textContent = sel.size ? `Quantize (${sel.size})` : "Quantize";
   if (sel.size) $("vel").value = [...sel][0].v; $("velv").textContent = $("vel").value; need = true;
 }
 function top1() {
