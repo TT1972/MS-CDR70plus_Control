@@ -119,7 +119,7 @@
   <button id="mix">Mixer</button>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v14</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v15</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -697,14 +697,13 @@ const V = { x: 0, y: 84, bw: 40, kh: 16, w: 0, h: 0 };          // x: first beat
 const KW = 46, RH = 30; let need = true, tool = "edit";
 const bx = b => KW + (b - V.x) * V.bw, py = p => RH + (V.y - p) * V.kh, xb = x => V.x + (x - KW) / V.bw, yp = y => Math.ceil(V.y - (y - RH) / V.kh);
 const BLACK = [1, 3, 6, 8, 10];
-// Empty space before bar 1, so that the first notes are easy to reach: up to one bar, at most a fifth of the view
-const lead = () => Math.min(S.sig, (V.w - KW) / V.bw * .2);
 function fitView() {
-  if (!S) return; const ns = cur().notes; V.bw = clamp((V.w - KW) / (Math.min(S.bars, 4) * S.sig * 1.25), 6, 400); V.x = -lead();
+  if (!S) return; const ns = cur().notes; V.bw = clamp((V.w - KW) / (Math.min(S.bars, 4) * S.sig), 6, 400); V.x = 0;
   const mid = ns.length ? (Math.min(...ns.map(n => n.p)) + Math.max(...ns.map(n => n.p))) / 2 : 60; V.y = mid + (V.h - RH) / V.kh / 2; bound(); need = true;
 }
 function bound() {
   V.bw = clamp(V.bw, 3, 600); V.kh = clamp(V.kh, 7, 48);
+  // One empty bar before bar 1 can be scrolled into view, so that the first notes are easy to grab
   V.x = clamp(V.x, -S.sig, Math.max(0, songLen() - (V.w - KW) / V.bw * .5)); const rows = (V.h - RH) / V.kh; V.y = rows >= 128 ? 127 : clamp(V.y, rows - 1, 127);
 }
 function size() {
@@ -778,7 +777,7 @@ function frame() {
   showChord();
   if (E.on) {
     const b = nowBeat(), x = bx(b);
-    if (!op && !pts.size && (x > V.w - 30 || b < V.x - .01) && b >= 0) { V.x = b < 1 ? -lead() : b - .5; bound(); }
+    if (!op && !pts.size && (x > V.w - 30 || b < V.x - .01) && b >= 0) { V.x = Math.max(0, b - .5); bound(); }
     const c = b < E.start && performance.now() < E.first ? b - E.start : b;
     $("pos").textContent = c < 0 ? "−" + Math.ceil(-c) : `${Math.floor(b / S.sig) + 1}.${Math.floor(b % S.sig) + 1}`;
   }
@@ -924,7 +923,7 @@ function draw() { tracks(); buttons(); top1(); need = true; }
 const openO = id => $(id).classList.add("open");
 document.querySelectorAll(".overlay").forEach(o => { o.addEventListener("click", e => { if (o.id !== "ovAsk" && o.id !== "ovPrint" && (e.target === o || e.target.dataset.close !== undefined)) { if (document.activeElement) document.activeElement.blur(); o.classList.remove("open"); } }); });
 
-$("play").onclick = () => printing ? cancelPrint() : E.on || E.starting ? stopSoon() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start - lead(); bound(); top1(); };
+$("play").onclick = () => printing ? cancelPrint() : E.on || E.starting ? stopSoon() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start; bound(); top1(); };
 $("click").onclick = () => { cfg.click = !cfg.click; saveCfg(); top1(); }; $("loop").onclick = () => { S.loop = !S.loop; changed(); top1(); };
 
 $("fxapp").onclick = async () => {
