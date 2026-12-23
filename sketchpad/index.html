@@ -77,7 +77,7 @@
     #mid { flex-direction:column; }
     #tracks { width:auto; flex-direction:row; border-right:0; border-bottom:1px solid var(--line); }
     .trk { width:228px; }
-    #add, #mix { flex:none; }
+    #add { flex:none; }
   }
 </style>
 </head>
@@ -114,8 +114,9 @@
   <button id="dn" aria-label="Semitone down">−1</button><button id="up" aria-label="Semitone up">+1</button>
   <button id="odn">Oct −</button><button id="oup">Oct +</button>
   <div id="velwrap"><label for="vel">Velocity</label><input type="range" id="vel" min="1" max="127" value="100"><span id="velv"></span></div>
+  <button id="mix">Mixer</button>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <span id="ver" style="margin-left:auto;color:var(--dim);font-size:13px">v11</span>
+  <span id="ver" style="margin-left:auto;color:var(--dim);font-size:13px">v12</span>
 </div>
 <div id="msg" role="status"></div>
 
@@ -693,13 +694,15 @@ const V = { x: 0, y: 84, bw: 40, kh: 16, w: 0, h: 0 };          // x: first beat
 const KW = 46, RH = 30; let need = true, tool = "edit";
 const bx = b => KW + (b - V.x) * V.bw, py = p => RH + (V.y - p) * V.kh, xb = x => V.x + (x - KW) / V.bw, yp = y => Math.ceil(V.y - (y - RH) / V.kh);
 const BLACK = [1, 3, 6, 8, 10];
+// Empty space before bar 1, so that the first notes are easy to reach: up to one bar, at most a fifth of the view
+const lead = () => Math.min(S.sig, (V.w - KW) / V.bw * .2);
 function fitView() {
-  if (!S) return; const ns = cur().notes; V.x = 0; V.bw = clamp((V.w - KW) / (Math.min(S.bars, 4) * S.sig), 6, 400);
+  if (!S) return; const ns = cur().notes; V.bw = clamp((V.w - KW) / (Math.min(S.bars, 4) * S.sig * 1.25), 6, 400); V.x = -lead();
   const mid = ns.length ? (Math.min(...ns.map(n => n.p)) + Math.max(...ns.map(n => n.p))) / 2 : 60; V.y = mid + (V.h - RH) / V.kh / 2; bound(); need = true;
 }
 function bound() {
   V.bw = clamp(V.bw, 3, 600); V.kh = clamp(V.kh, 7, 48);
-  V.x = clamp(V.x, 0, Math.max(0, songLen() - (V.w - KW) / V.bw * .5)); const rows = (V.h - RH) / V.kh; V.y = rows >= 128 ? 127 : clamp(V.y, rows - 1, 127);
+  V.x = clamp(V.x, -S.sig, Math.max(0, songLen() - (V.w - KW) / V.bw * .5)); const rows = (V.h - RH) / V.kh; V.y = rows >= 128 ? 127 : clamp(V.y, rows - 1, 127);
 }
 function size() {
   const r = $("roll").getBoundingClientRect(), dpr = devicePixelRatio || 1; V.w = r.width; V.h = r.height;
@@ -715,8 +718,9 @@ function paint() {
   for (let p = bot; p <= top; p++) { if (BLACK.includes(p % 12)) { g.fillStyle = "#101215"; g.fillRect(KW, py(p), w, V.kh); } if (p % 12 === 0) { g.fillStyle = "#2c3038"; g.fillRect(KW, py(p) + V.kh - 1, w, 1); } }
   if (S.loop) { g.fillStyle = "rgba(79,179,169,.07)"; g.fillRect(bx(S.ls), RH, (S.le - S.ls) * V.bw, h); }
   let st = gridVal() || .25; while (st * V.bw < 9) st *= 2;
-  for (let i = Math.max(0, Math.floor(V.x / st)); i * st <= len && bx(i * st) < w; i++) { const b = i * st, on = m => Math.abs(b / m - Math.round(b / m)) < 1e-6; g.fillStyle = on(S.sig) ? "#4a505c" : on(1) ? "#30353e" : "#22262d"; g.fillRect(bx(b), RH, 1, h); }
+  for (let i = Math.floor(V.x / st); i * st <= len && bx(i * st) < w; i++) { const b = i * st, on = m => Math.abs(b / m - Math.round(b / m)) < 1e-6; g.fillStyle = on(S.sig) ? "#4a505c" : on(1) ? "#30353e" : "#22262d"; g.fillRect(bx(b), RH, 1, h); }
   for (let b = Math.floor(V.x / S.sig) * S.sig; b <= len && bx(b) < w; b += S.sig) { g.fillStyle = "#4a505c"; g.fillRect(bx(b), RH, 1, h); }
+  if (V.x < 0) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(KW, RH, bx(0) - KW, h); g.fillStyle = "#8a919e"; g.fillRect(bx(0) - 1, RH, 2, h); }
   if (bx(len) < w) { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(bx(len), RH, w, h); }
   const note = (n, col, a) => { const x = bx(n.t), ww = Math.max(3, n.d * V.bw - 1), y = py(n.p); if (x + ww < KW || x > w || y + V.kh < RH || y > h) return null; g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.roundRect(x, y + 1, ww, V.kh - 2, 3); g.fill(); g.globalAlpha = 1; return [x, y, ww]; };
   S.tracks.forEach((t, i) => { if (i !== S.cur) for (const n of t.notes) note(n, t.color, .2); });
@@ -732,7 +736,7 @@ function paint() {
   g.fillStyle = "#1e2127"; g.fillRect(0, 0, w, RH); g.save(); g.beginPath(); g.rect(KW, 0, w - KW, h); g.clip();
   g.fillStyle = S.loop ? "#4fb3a9" : "#3a4049"; g.fillRect(bx(S.ls), RH - 6, (S.le - S.ls) * V.bw, 6);
   g.font = "12px -apple-system, system-ui, sans-serif"; g.textBaseline = "middle"; const every = Math.max(1, Math.ceil(34 / (S.sig * V.bw)));
-  for (let i = Math.floor(V.x / S.sig); i < S.bars; i++) if (i % every === 0) { g.fillStyle = "#4a505c"; g.fillRect(bx(i * S.sig), 0, 1, RH); g.fillStyle = "#c9ccd2"; g.fillText(String(i + 1), bx(i * S.sig) + 5, 11); }
+  for (let i = Math.floor(V.x / S.sig); i < S.bars; i++) if (i % every === 0 || i === -1) { g.fillStyle = "#4a505c"; g.fillRect(bx(i * S.sig), 0, 1, RH); g.fillStyle = i < 0 ? "#6b7280" : "#c9ccd2"; g.fillText(i < 0 ? "−1" : String(i + 1), bx(i * S.sig) + 5, 11); }
   g.fillStyle = E.rec ? "#e0685c" : "#fff"; g.fillRect(bx(now) - 1, 0, 2, h); g.restore();
   // keys
   g.save(); g.beginPath(); g.rect(0, RH, KW, h - RH); g.clip(); g.font = "11px -apple-system, system-ui, sans-serif";
@@ -744,7 +748,7 @@ function raf() { if (!rafOn) { rafOn = true; requestAnimationFrame(frame); } }
 function frame() {
   if (E.on) {
     const b = nowBeat(), x = bx(b);
-    if (!op && !pts.size && (x > V.w - 30 || b < V.x - .01) && b >= 0) { V.x = Math.max(0, b - .5); bound(); }
+    if (!op && !pts.size && (x > V.w - 30 || b < V.x - .01) && b >= 0) { V.x = b < 1 ? -lead() : b - .5; bound(); }
     const c = b < E.start && performance.now() < E.first ? b - E.start : b;
     $("pos").textContent = c < 0 ? "−" + Math.ceil(-c) : `${Math.floor(b / S.sig) + 1}.${Math.floor(b % S.sig) + 1}`;
   }
@@ -879,7 +883,6 @@ function tracks() {
     const st = takeState(t); mk("Audio", st === "ok", "a" + (st === "old" || st === "tempo" ? " old" : ""), () => { pickTrack(i); audioSheet(); openO("ovAudio"); }, "Audio of " + t.name + ({ ok: ", recorded", old: ", outdated", tempo: ", recorded at another tempo" }[st] || "")); d.append(a, b, r); box.append(d);
   });
   const add = document.createElement("button"); add.id = "add"; add.textContent = "+ Track"; add.onclick = () => { snap(); S.tracks.push(newTrack("Track " + (S.tracks.length + 1), S.tracks.length)); pickTrack(S.tracks.length - 1); changed(); }; box.append(add);
-  const mx = document.createElement("button"); mx.id = "mix"; mx.textContent = "Mixer"; mx.onclick = () => { mixer(); openO("ovMix"); }; box.append(mx);
 }
 function pickTrack(i) {
   if (printing) return;
@@ -891,7 +894,7 @@ function draw() { tracks(); buttons(); top1(); need = true; }
 const openO = id => $(id).classList.add("open");
 document.querySelectorAll(".overlay").forEach(o => { o.addEventListener("click", e => { if (o.id !== "ovAsk" && o.id !== "ovPrint" && (e.target === o || e.target.dataset.close !== undefined)) { if (document.activeElement) document.activeElement.blur(); o.classList.remove("open"); } }); });
 
-$("play").onclick = () => printing ? cancelPrint() : E.on || E.starting ? stopSoon() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start; bound(); top1(); };
+$("play").onclick = () => printing ? cancelPrint() : E.on || E.starting ? stopSoon() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start - lead(); bound(); top1(); };
 $("click").onclick = () => { cfg.click = !cfg.click; saveCfg(); top1(); }; $("loop").onclick = () => { S.loop = !S.loop; changed(); top1(); };
 
 $("fxapp").onclick = async () => {
@@ -969,6 +972,7 @@ function mixer() {
     if (live(t, i)) { r.disabled = true; if (hasTake(t)) { const b = el("button", "", "Play its audio instead"); b.onclick = () => { stop(); t.useAudio = true; changed(); mixer(); }; d.append(b); } }
   });
 }
+$("mix").onclick = () => { mixer(); openO("ovMix"); };
 $("mxplay").onclick = () => $("play").click();
 
 /* audio sheet */
@@ -976,7 +980,7 @@ const stale = () => S.tracks.filter(t => t.notes.length && takeState(t) !== "ok"
 function inputMenu(now) { const s = $("auin"); s.textContent = ""; inputs.forEach((d, i) => s.add(new Option(d.label || "Input " + (i + 1), d.label))); const pick = now || inputs.find(d => d.label === cfg.inDev) || inputs.find(d => /ams|zoom|usb/i.test(d.label)); if (!inputs.length || !pick) s.add(new Option("Chosen at the first recording", "")); s.value = pick ? pick.label : ""; }
 function audioSheet() {
   const t = cur(), st = takeState(t), n = stale().length; $("auh").textContent = "Audio: " + t.name; $("aust").textContent = { none: "No recording yet. The guide sound plays instead while another track is selected.", ok: "The recording is up to date.", old: "Notes or sound have changed since the recording.", tempo: hasTake(t) ? `Recorded at ${+t.audio.bpm.toFixed(1)} BPM. At another tempo the guide sound plays instead.` : "" }[st];
-  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !t.notes.length; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !t.audio; $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(t.audio.id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer below the track list.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
+  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !t.notes.length; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !t.audio; $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(t.audio.id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer at the bottom.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
 }
 $("aurec").onclick = () => printTracks([cur()]); $("auall").onclick = () => printTracks(stale()); $("prc").onclick = cancelPrint; $("aumes").onclick = measureInput;
 $("audel").onclick = () => { if (!noRec()) return; stop(); snap(); cur().audio = null; changed(); tracks(); audioSheet(); toast("Recording removed. Undo brings it back."); };

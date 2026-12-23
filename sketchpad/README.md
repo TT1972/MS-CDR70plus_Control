@@ -20,14 +20,14 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 | Draw | Tap to add, drag to set the length, tap a note to delete it |
 | Select | Drag a frame, tap notes to add or remove them |
 
-Two fingers always scroll and zoom. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
+Two fingers always scroll and zoom. The dark bar “−1” before bar 1 is only free space, it cannot hold notes. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
 ## Audio
 Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input (chosen automatically if its name contains AMS, Zoom or USB) until the sound has faded out, at most 6 seconds after the end.
 - Zoom AMS-44: LOOPBACK off, mode MUSIC.
 - An orange button marks a recording that no longer fits: notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
 - The input delay is corrected. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
-- Recordings are raised to the same peak level automatically. Below the track list, **Mixer** sets the volume of every recording, also during playback (up to +18 dB, peaks are rounded off softly). The Bitwig export carries the volume over, up to +6 dB.
+- Recordings are raised to the same peak level automatically. At the bottom, **Mixer** sets the volume of every recording, also during playback (up to +18 dB, peaks are rounded off softly). The Bitwig export carries the volume over, up to +6 dB.
 - Stay in the app while recording.
 - Recordings are kept in this browser only. They are part of the DAWproject export, not of the project file.
 
