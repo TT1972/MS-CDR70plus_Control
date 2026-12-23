@@ -170,6 +170,7 @@
   <button id="favBtn" title="Favorite parameters of this patch as big faders">Fav.</button>
   <button id="perfBtn" title="Performance mode with setlists">Live</button>
   <button id="learn" title="Assign controller knobs to sliders" style="display:none">Learn</button>
+  <button id="dawBtn" title="Open the MIDI Sketchpad">DAW</button>
   <button id="menu" aria-label="Library and settings">☰</button>
 </div>
 <div id="status"></div>
@@ -1775,6 +1776,8 @@ document.addEventListener("visibilitychange", () => {
     }, 600);
   }
 });
+// leave no effects switched off by bypass or solo behind, the other page does not know about them
+$("dawBtn").onclick = () => { if (bypassed) $("bypass").onclick(); else if (solo) endSolo(); location.href = "sketchpad/"; };
 window.addEventListener("pagehide", () => trace("pagehide"));
 window.addEventListener("error", e => trace("error: " + e.message));
 $("shareNote").textContent = navigator.share ? "" : "Note: this browser has no share sheet, so saving files may not work. Copy as text instead.";
