@@ -13,6 +13,8 @@
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   button, select, input[type=text], input[type=number] { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:0 12px; font:inherit; font-size:15px; min-height:44px; touch-action:manipulation; }
   input[type=text], input[type=number] { font-size:16px; width:100%; -webkit-user-select:text; user-select:text; }
+  /* own look: on the iPad, native menus ignore the height */
+  select { -webkit-appearance:none; appearance:none; height:44px; margin:0; padding-right:32px; text-overflow:ellipsis; background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239da2ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center; }
   button:active { background:var(--line); }
   button:disabled { opacity:.35; }
   button.on { background:var(--acc); border-color:var(--acc); color:#0c1715; font-weight:600; }
@@ -22,7 +24,7 @@
 
   .bar { display:flex; align-items:center; gap:8px; padding:6px 10px; flex:none; flex-wrap:wrap; }
   #top { border-bottom:1px solid var(--line); }
-  #play, #rec, #home { width:52px; font-size:18px; padding:0; }
+  #play, #rec, #home { width:52px; font-size:18px; padding:0; } #home { display:flex; align-items:center; justify-content:center; }
   #rec { color:var(--err); }
   #play.soon { background:var(--warn); border-color:var(--warn); color:#1a1206; }
   #rec.on { background:var(--err); border-color:var(--err); color:#fff; }
@@ -103,8 +105,8 @@
 </head>
 <body>
 <div class="bar" id="top">
-  <button id="home" aria-label="Back to start">⏮</button>
-  <button id="play" aria-label="Play">▶</button>
+  <button id="home" aria-label="Back to start"><svg viewBox="0 0 20 16" width="20" height="16" fill="currentColor" aria-hidden="true"><path d="M2 1h3v14H2zM18 1v14L6 8z"/></svg></button>
+  <button id="play" aria-label="Play">▶&#xFE0E;</button>
   <button id="rec" aria-label="Record">●</button>
   <div id="pos">1.1</div>
   <button id="tempo">120 BPM</button>
@@ -140,7 +142,7 @@
   <button id="lpb">Loops</button><button id="lpall"></button>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v21</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v22</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -1001,7 +1003,7 @@ function buttons() {
   if (sel.size) $("vel").value = [...sel][0].v; $("velv").textContent = $("vel").value; need = true;
 }
 function top1() {
-  $("play").textContent = E.on ? "■" : "▶"; $("play").setAttribute("aria-label", E.on ? "Stop" : "Play"); $("rec").classList.toggle("on", E.rec); $("play").classList.toggle("soon", E.on && E.barStop !== null);
+  $("play").textContent = E.on ? "■" : "▶\uFE0E"; $("play").setAttribute("aria-label", E.on ? "Stop" : "Play"); $("rec").classList.toggle("on", E.rec); $("play").classList.toggle("soon", E.on && E.barStop !== null);
   $("click").classList.toggle("on", cfg.click); $("loop").classList.toggle("on", S.loop); $("looplen").textContent = loopText(); $("tempo").textContent = `${+S.bpm.toFixed(1)} BPM`; $("proj").textContent = S.name;
   const p0 = cfg.loops && led ? toLocal(E.start) : E.start; if (!E.on) $("pos").textContent = `${Math.floor(p0 / S.sig) + 1}.${Math.floor(p0 % S.sig) + 1}`;
 }
