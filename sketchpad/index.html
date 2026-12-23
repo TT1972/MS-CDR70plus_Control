@@ -24,6 +24,7 @@
   #top { border-bottom:1px solid var(--line); }
   #play, #rec, #home { width:52px; font-size:18px; padding:0; }
   #rec { color:var(--err); }
+  #play.soon { background:var(--warn); border-color:var(--warn); color:#1a1206; }
   #rec.on { background:var(--err); border-color:var(--err); color:#fff; }
   #pos { font-size:20px; font-variant-numeric:tabular-nums; min-width:72px; text-align:center; }
   #proj { flex:1 1 90px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
@@ -149,6 +150,7 @@
   <div class="fld"><label class="lb" for="selIn">Keyboard input</label><div class="r"><select id="selIn"></select></div></div>
   <div class="fld"><label class="lb" for="recq">Quantize while recording</label><div class="r"><select id="recq"></select></div></div>
   <label class="chk"><input type="checkbox" id="sCount"> One bar count-in before recording</label>
+  <label class="chk"><input type="checkbox" id="sStop"> Stop at the end of the bar (tap twice to stop at once)</label>
   <label class="chk"><input type="checkbox" id="sRecall"> Send preset and patch when a track is selected</label>
   <label class="chk"><input type="checkbox" id="sDirect"> Send notes at the last moment (only if the timing is off)</label>
   <div class="fld" style="margin-top:10px"><label class="lb" for="vClick">Click volume</label><input type="range" id="vClick" min="0" max="1" step="0.01" style="width:100%"></div>
@@ -180,7 +182,7 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JS
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Could not save. Storage may be full, so save a project file now.", 6000); return false; } }
 
 /* ===== state ===== */
-const cfg = Object.assign({ out: "", inp: "", ch: 0, recq: 0, count: true, recall: true, clock: false, direct: false, vClick: .6, vGuide: .5, lat: null, grid: 5, strength: 1, click: true, last: "" }, lsGet("sketch.settings.v1", {}));
+const cfg = Object.assign({ out: "", inp: "", ch: 0, recq: 0, count: true, recall: true, clock: false, direct: false, stopBar: false, vClick: .6, vGuide: .5, lat: null, grid: 5, strength: 1, click: true, last: "" }, lsGet("sketch.settings.v1", {}));
 const saveCfg = () => lsSet("sketch.settings.v1", cfg);
 let S, sel = new Set(), past = [], future = [], saveT, dirty = false;
 const newTrack = (n, i) => ({ id: uid(), name: n, color: COLORS[i % COLORS.length], notes: [], ctl: [], mf: null, zm: null, keep: false, mute: false, solo: false, guide: "keys" });
@@ -370,7 +372,7 @@ async function start(rec) {
     snap();
     if (cfg.count) { for (let i = 0; i < S.sig; i++) clickAt(t0 + i * 60000 / S.bpm, i === 0); t0 += S.sig * 60000 / S.bpm; }
   }
-  Object.assign(E, { on: true, rec, segs: [{ perf: t0, song: E.start, bpm: S.bpm, pass: 0 }], head: E.start, offs: [], sent: [], stopAt: null, first: t0 });
+  Object.assign(E, { on: true, rec, segs: [{ perf: t0, song: E.start, bpm: S.bpm, pass: 0 }], head: E.start, offs: [], sent: [], stopAt: null, barStop: null, first: t0 });
   E.open.clear();
   if (cfg.clock) synth([0xFA], t0);
   worker.postMessage({ tick: 20 }); tick(); wake(true); top1(); raf();
@@ -388,6 +390,11 @@ function stop() {
   for (const t of S.tracks) { for (const n of t.notes) delete n._skip; for (const c of t.ctl) delete c._skip; }
   E.offs = []; if (ac) newBus(); wake(false); changed(); draw();
 }
+// Stop at the end of the bar, a second tap stops at once. If the next bar has already been sent, that bar still plays.
+function stopSoon() {
+  if (!E.on || !cfg.stopBar || E.barStop !== null || E.stopAt !== null || performance.now() < E.first) { stop(); return; }
+  E.barStop = Math.min(Math.ceil((E.head - 1e-6) / S.sig) * S.sig, S.loop && E.head < S.le - 1e-6 ? S.le : songLen()); top1();
+}
 function endTake(now) { for (const p of [...E.open.keys()]) noteEnd(p, now); }
 function toggleRec() {
   if (!E.on) { start(true); return; }
@@ -404,12 +411,13 @@ function tick() {
   if (now - hp > 300) { E.segs.push({ perf: now + 60, song: E.head, bpm: S.bpm, pass: s.pass }); }
   for (let guard = 0; guard < 50 && E.stopAt === null; guard++) {
     s = E.segs[E.segs.length - 1];
-    const end = S.loop && E.head < S.le - 1e-6 ? S.le : songLen(), perf = b => s.perf + (b - s.song) * ms(s);
+    const last = S.loop && E.head < S.le - 1e-6 ? S.le : songLen(), end = E.barStop !== null ? Math.max(E.head, Math.min(last, E.barStop)) : last, perf = b => s.perf + (b - s.song) * ms(s);
     if (perf(E.head) >= hor) break;
     const to = Math.min(end, s.song + (hor - s.perf) / ms(s));
     if (to > E.head) { schedule(s, E.head, to, end, perf); E.head = to; }
     if (E.head < end - 1e-6) break;
-    if (S.loop && end === S.le) {
+    if (E.barStop !== null) E.stopAt = perf(end);
+    else if (S.loop && end === S.le) {
       const at = perf(end); if (E.sus) { synth([0xB0 | ch(), 64, 0], at - 1); E.sus = false; }
       E.segs.push({ perf: at, song: S.ls, bpm: S.bpm, pass: s.pass + 1 }); if (E.segs.length > 12) E.segs.shift(); E.head = S.ls;
     } else if (E.rec && S.bars < 256) { S.bars = Math.min(256, S.bars + 4); changed(); }
@@ -685,7 +693,7 @@ function buttons() {
   if (sel.size) $("vel").value = [...sel][0].v; $("velv").textContent = $("vel").value; need = true;
 }
 function top1() {
-  $("play").textContent = E.on ? "■" : "▶"; $("play").setAttribute("aria-label", E.on ? "Stop" : "Play"); $("rec").classList.toggle("on", E.rec);
+  $("play").textContent = E.on ? "■" : "▶"; $("play").setAttribute("aria-label", E.on ? "Stop" : "Play"); $("rec").classList.toggle("on", E.rec); $("play").classList.toggle("soon", E.on && E.barStop !== null);
   $("click").classList.toggle("on", cfg.click); $("loop").classList.toggle("on", S.loop); $("looplen").textContent = loopText(); $("tempo").textContent = `${+S.bpm.toFixed(1)} BPM`; $("proj").textContent = S.name;
   if (!E.on) $("pos").textContent = `${Math.floor(E.start / S.sig) + 1}.${Math.floor(E.start % S.sig) + 1}`;
 }
@@ -710,7 +718,7 @@ function draw() { tracks(); buttons(); top1(); need = true; }
 const openO = id => $(id).classList.add("open");
 document.querySelectorAll(".overlay").forEach(o => { o.addEventListener("click", e => { if (o.id !== "ovAsk" && (e.target === o || e.target.dataset.close !== undefined)) { if (document.activeElement) document.activeElement.blur(); o.classList.remove("open"); } }); });
 
-$("play").onclick = () => E.on || E.starting ? stop() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start; bound(); top1(); };
+$("play").onclick = () => E.on || E.starting ? stopSoon() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { locate(S.loop ? S.ls : 0); V.x = E.start; bound(); top1(); };
 $("click").onclick = () => { cfg.click = !cfg.click; saveCfg(); top1(); }; $("loop").onclick = () => { S.loop = !S.loop; changed(); top1(); };
 
 $("fxapp").onclick = async () => {
@@ -731,7 +739,7 @@ function setLoop(a, len) {
 function inLoop() {
   if (!S.loop) return; if (E.start < S.ls || E.start >= S.le) E.start = S.ls;
   if (!E.on || E.rec || E.head >= S.ls && E.head < S.le) return;
-  const s = E.segs[E.segs.length - 1], n = S.le - S.ls, to = S.ls + (((E.head - S.ls) % n) + n) % n; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: to, bpm: S.bpm, pass: s.pass + 1 }); E.head = to; E.stopAt = null;
+  const s = E.segs[E.segs.length - 1], n = S.le - S.ls, to = S.ls + (((E.head - S.ls) % n) + n) % n; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: to, bpm: S.bpm, pass: s.pass + 1 }); E.head = to; E.stopAt = null; if (E.barStop !== null) { E.barStop = null; stopSoon(); }
 }
 $("looplen").onclick = () => { loopSheet(); openO("ovLoop"); };
 $("lstart").onchange = () => setLoop((Math.round(+$("lstart").value) - 1) * S.sig, S.le - S.ls); document.querySelectorAll("[data-ls]").forEach(b => b.onclick = () => setLoop(Math.max(0, Math.floor(S.ls / S.sig) + +b.dataset.ls) * S.sig, S.le - S.ls));
@@ -776,11 +784,11 @@ $("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toa
 
 /* settings sheet */
 for (let i = 0; i < 16; i++) $("chan").add(new Option("Channel " + (i + 1), i));
-function settings() { $("chan").value = cfg.ch; $("recq").value = cfg.recq; if ($("recq").selectedIndex < 0) $("recq").value = 0; $("sCount").checked = cfg.count; $("sRecall").checked = cfg.recall; $("sDirect").checked = cfg.direct; $("vClick").value = cfg.vClick; $("vGuide").value = cfg.vGuide; $("latv").textContent = latency() + " ms" + (cfg.lat === null ? " (automatic)" : ""); }
+function settings() { $("chan").value = cfg.ch; $("recq").value = cfg.recq; if ($("recq").selectedIndex < 0) $("recq").value = 0; $("sCount").checked = cfg.count; $("sRecall").checked = cfg.recall; $("sStop").checked = cfg.stopBar; $("sDirect").checked = cfg.direct; $("vClick").value = cfg.vClick; $("vGuide").value = cfg.vGuide; $("latv").textContent = latency() + " ms" + (cfg.lat === null ? " (automatic)" : ""); }
 $("set").onclick = () => { settings(); openO("ovSet"); }; $("connect").onclick = connect;
 $("selOut").onchange = () => { stop(); cfg.out = $("selOut").value; saveCfg(); mfNow = null; ports(); }; $("selIn").onchange = () => { cfg.inp = $("selIn").value; saveCfg(); ports(); };
 const bind = (id, k, get) => $(id).addEventListener("change", () => { if (k === "ch" || k === "clock" || k === "direct") stop(); cfg[k] = get($(id)); saveCfg(); });
-bind("chan", "ch", e => +e.value); bind("recq", "recq", e => +e.value); bind("sCount", "count", e => e.checked); bind("sRecall", "recall", e => e.checked); bind("sClock", "clock", e => e.checked); bind("sDirect", "direct", e => e.checked); bind("vClick", "vClick", e => +e.value); bind("vGuide", "vGuide", e => +e.value);
+bind("chan", "ch", e => +e.value); bind("recq", "recq", e => +e.value); bind("sCount", "count", e => e.checked); bind("sStop", "stopBar", e => e.checked); bind("sRecall", "recall", e => e.checked); bind("sClock", "clock", e => e.checked); bind("sDirect", "direct", e => e.checked); bind("vClick", "vClick", e => +e.value); bind("vGuide", "vGuide", e => +e.value);
 document.querySelectorAll("[data-lat]").forEach(b => b.onclick = () => { cfg.lat = clamp(latency() + +b.dataset.lat, 0, 140); saveCfg(); settings(); }); $("lata").onclick = () => { cfg.lat = null; saveCfg(); settings(); }; $("latc").onclick = calibrate;
 
 /* projects sheet */
