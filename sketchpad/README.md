@@ -5,7 +5,7 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 **Page:** https://tt1972.github.io/MS-CDR70plus_Control/sketchpad/ (on iPad: open in the MIDIWeb Browser app)
 
 ## How it works
-- Several MIDI tracks, one synth. The **selected** track plays on the MiniFreak. All other tracks play with a simple built-in guide sound, so you hear the parts together.
+- Several MIDI tracks, one synth. The **selected** track plays on the MiniFreak. All other tracks play with a simple built-in guide sound, so you hear the parts together. Once a track has an audio recording, that recording plays instead of the guide sound.
 - Each track stores a MiniFreak preset number and an MS-70CDR+ patch number. Selecting the track recalls both. Without a patch, all pedal effects are switched off and come back exactly as they were when you select a track with a patch. To prevent that, tick “Leave the pedal as it is” in the track's Sound sheet.
 - **●** records after a one bar count-in. With Loop on, every pass adds to the track. The velocity you play is recorded for each note. Pitch bend, controllers and aftertouch are recorded too.
 - Tap the “Bars” button next to Loop to set the loop length and start, or drag in the ruler. Tap the ruler to move the start position.
@@ -22,8 +22,16 @@ A small touch MIDI recorder for sketching ideas on an iPad with an Arturia MiniF
 
 Two fingers always scroll and zoom. Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
 
+## Audio
+Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input (chosen automatically if its name contains AMS, Zoom or USB) until the sound has faded out, at most 6 seconds after the end.
+- Zoom AMS-44: LOOPBACK off, mode MUSIC.
+- An orange button marks a recording that no longer fits: notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
+- The input delay is corrected. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
+- Stay in the app while recording.
+- Recordings are kept in this browser only. They are part of the DAWproject export, not of the project file.
+
 ## Export
-- **DAWproject**: tracks, notes, controllers, tempo. Bitwig Studio 5.0.9 or later opens it.
+- **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV). Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
 - **Project file**: backup. Projects are otherwise kept only in the browser on this device.
 
@@ -32,4 +40,3 @@ Two fingers always scroll and zoom. Quantize, transpose, duplicate and velocity 
 - Store your sound on the MiniFreak and the pedal first. Only the numbers are kept here.
 - On the MiniFreak, Utility > MIDI > Program Change must be on.
 - If the click sounds late against the synth, use Settings > Calibrate.
-- Audio recording is not included yet.
