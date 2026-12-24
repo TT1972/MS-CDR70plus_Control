@@ -68,6 +68,7 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 - **Input delay:** it is corrected automatically. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
 - **Outdated recordings:** the Audio button turns orange when notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
 - **Level:** recordings are raised to the same peak level automatically.
+- **Save WAV** in the audio menu saves the recording of the track as a 24 bit WAV file: with its tail, at the level it came in, so that recordings with and without a patch can be compared. Track volume is not applied. In the Loops view, every version with audio has its own button. The preset and patch are in the file name while the recording is up to date.
 
 ### Mixer
 **Mixer** at the bottom shows one vertical fader per track. It sets the volume of every track that is not played by the MiniFreak, also during playback. Recordings go from −30 to +18 dB (peaks are rounded off softly), guide sounds up to +3.5 dB. Double tap a fader for 0 dB. **M** and **S** below each fader are the same mute and solo as in the track list. “Use audio” lets you hear the recording of the selected track as well.

@@ -150,7 +150,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v25</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v26</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -160,6 +160,7 @@
     <p>The MiniFreak plays the track with its stored sound, the app records it. You then hear this recording while another track is selected.</p></div>
   <label class="chk" id="auusew"><input type="checkbox" id="auuse"> Play the audio also while this track is selected</label>
   <div class="fld" style="margin-top:10px"><label class="lb" for="auvol">Volume of the recording: <span id="auvolt"></span></label><input type="range" id="auvol" min="-30" max="18" step="0.5" style="width:100%"><p id="aulev"></p></div>
+  <div class="fld" id="auwavs"><span class="lb">Save as WAV file</span><div class="r" id="auwav"></div><p>The recording with its tail, at the level it came in, without the volume above. The sound is part of the file name.</p></div>
   <div class="fld"><label class="lb" for="auin">Audio input</label><div class="r"><select id="auin"></select></div><p>On the AMS-44, LOOPBACK must be off and the mode set to MUSIC.</p></div>
   <div class="fld"><span class="lb">Input delay: <span id="aulat"></span></span><div class="r"><button data-il="-1">−1 ms</button><button data-il="1">+1 ms</button><button id="aumes">Measure</button></div><p>Raise it if recordings play late, lower it if they play early. For Measure, select a short, percussive sound without effects.</p></div>
 </div></div>
@@ -1339,7 +1340,12 @@ const stale = () => cfg.loops ? S.tracks.filter(t => needs(t).length) : S.tracks
 function inputMenu(now) { const s = $("auin"); s.textContent = ""; inputs.forEach((d, i) => s.add(new Option(d.label || "Input " + (i + 1), d.label))); const pick = now || inputs.find(d => d.label === cfg.inDev) || inputs.find(d => /ams|zoom|usb/i.test(d.label)); if (!inputs.length || !pick) s.add(new Option("Chosen at the first recording", "")); s.value = pick ? pick.label : ""; }
 function audioSheet() {
   const t = cur(), st = takeState(t), n = stale().length; $("auh").textContent = "Audio: " + t.name; $("aust").textContent = { none: "No recording yet. The guide sound plays instead while another track is selected.", ok: "The recording is up to date.", old: "Notes or sound have changed since the recording.", len: "The loop has changed since the recording. The guide sound plays instead.", tempo: hasTake(t) ? `Recorded at ${+au(t).bpm.toFixed(1)} BPM. At another tempo the guide sound plays instead.` : "" }[st];
-  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !partOf(t).length; $("auusew").hidden = cfg.loops; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !au(t); $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(au(t).id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer at the bottom.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu();
+  $("aurec").textContent = st === "none" ? "Record this track" : "Record again"; $("aurec").disabled = !partOf(t).length; $("auusew").hidden = cfg.loops; $("auall").textContent = `Record all missing or outdated (${n})`; $("auall").hidden = n < 2; $("audel").hidden = !au(t); $("auuse").checked = t.useAudio; volUI(t, $("auvol"), $("auvolt")); $("aulev").textContent = hasTake(t) ? `Recorded at ${db20(takes.get(au(t).id).pk)} dB peak, raised automatically. To adjust the volume while listening, use Mixer at the bottom.` : "Recordings are raised to a good level automatically."; $("aulat").textContent = cfg.inLat + " ms"; inputMenu(); wavRow(t);
+}
+// One button per recording: in the overview of the Loops view every version has its own
+function wavRow(t) {
+  const row = $("auwav"), many = over() && t.vs.length > 1, l = (many ? t.vs.map((_, v) => [ver(t, v), " " + letter(v)]) : [[t, over() || !cfg.loops || t.vs.length < 2 ? "" : " " + letter(t.av)]]).filter(([c]) => hasTake(c)); row.textContent = ""; $("auwavs").hidden = !l.length;
+  for (const [c, tag] of l) { const b = document.createElement("button"); b.textContent = "Save WAV" + tag; b.onclick = () => { const a = takes.get(au(c).id); download(wav24(a, a.pk / PEAK), [t.name + tag, takeState(c) === "ok" ? soundText(t).replace(/ · /g, ", ") : "", +au(c).bpm.toFixed(1) + " BPM"].filter(Boolean).join(" - ") + ".wav", "audio/wav"); }; row.append(b); }
 }
 $("aurec").onclick = () => printTracks([cur()]); $("auall").onclick = () => printTracks(stale()); $("prc").onclick = cancelPrint; $("aumes").onclick = measureInput;
 $("audel").onclick = () => { if (!noRec()) return; stop(); snap(); if (over()) parts(cur()).forEach(c => { c.la = null; }); else cur()[cfg.loops ? "la" : "audio"] = null; changed(); tracks(); audioSheet(); toast("Recording removed. Undo brings it back."); };
@@ -1383,6 +1389,12 @@ function wav(b) {
   const n = b.length, o = new Uint8Array(44 + n * 4), v = new DataView(o.buffer), l = b.getChannelData(0), q = b.getChannelData(1), sr = b.sampleRate; o.set(utf("RIFF"), 0); o.set(utf("WAVEfmt "), 8); o.set(utf("data"), 36);
   v.setUint32(4, 36 + n * 4, true); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); v.setUint32(40, n * 4, true);
   for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, clamp(Math.round(l[i] * 32768), -32768, 32767), true); v.setInt16(46 + i * 4, clamp(Math.round(q[i] * 32768), -32768, 32767), true); } return o;
+}
+// 24 bit, so that a quiet recording keeps its resolution at its original level
+function wav24(b, k) {
+  const n = b.length, o = new Uint8Array(44 + n * 6), v = new DataView(o.buffer), ch = [b.getChannelData(0), b.getChannelData(1)], sr = b.sampleRate; o.set(utf("RIFF"), 0); o.set(utf("WAVEfmt "), 8); o.set(utf("data"), 36);
+  v.setUint32(4, 36 + n * 6, true); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 6, true); v.setUint16(32, 6, true); v.setUint16(34, 24, true); v.setUint32(40, n * 6, true);
+  for (let i = 0, p = 44; i < n; i++) for (const c of ch) { const x = clamp(Math.round(c[i] * k * 8388608), -8388608, 8388607); o[p++] = x & 255; o[p++] = x >> 8 & 255; o[p++] = x >> 16 & 255; } return o;
 }
 function zip(files) {
   const parts = [], dir = []; let off = 0; const le = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (8 * i)) & 255), n = new Date(), tm = n.getHours() << 11 | n.getMinutes() << 5 | n.getSeconds() >> 1, dt = (n.getFullYear() - 1980) << 9 | (n.getMonth() + 1) << 5 | n.getDate();
