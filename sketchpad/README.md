@@ -75,18 +75,28 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 ## Loops view
 **Loops** at the bottom opens a second view of the same project, in which every track has its own loop length, for example bass 1 bar, chords 4 bars, lead 3 bars. All loops start together and each repeats on its own. The sketch view, its loop and its recordings stay as they are; the notes are shared.
 - **Length:** drag the white grip, or tap − and +, in whole bars. A longer loop shows the notes that follow in the track, if there are any.
-- **Edit**, or a tap on the bar, opens the track in the piano roll with all tools. The loop slider and the “Bars” button there set only this track's loop, also its start and in beats. “‹ Loops” goes back.
+- **Time line:** the menu at the bottom sets how many bars are shown. Swipe a track sideways to see later bars. During playback the page turns by itself. Tap the bar numbers to start from there.
+- **Edit**, or a tap on the first pass, opens the track in the piano roll with all tools. The loop slider and the “Bars” button there set only this track's loop, also its start and in beats. “‹ Loops” goes back.
 - **●** in the overview opens the selected track and records into its loop.
 - **Make audio** records exactly this loop from the MiniFreak and the pedal. The tail rings on into the next pass. The notes stay, so you can change them and tap **Renew audio** (orange) afterwards. “Make all audio” does it for every track that needs it.
 - In the overview, loops with audio play their audio and are drawn as a waveform. The selected track plays on the MiniFreak while it has no audio, and always while it is open for editing. All others use the guide sound.
 - If you change the length, start or tempo, the audio no longer fits and the notes play instead. Changing it back makes the audio usable again.
 - “‹ Sketch” returns to the sketch view. The app reopens in the view you used last.
 
+### Versions of a loop
+Tap any repetition in the overview to change the loop from that point on, for example A A A B B A.
+- **New version from here** makes a copy and opens it in the piano roll. It repeats from there on.
+- **Switch from here on to** returns to an earlier version, such as A. Tap the repetition where it should come back.
+- **Remove this change** lets the version before it play on. **Delete version** removes a version everywhere.
+- With more than one version, the piano roll shows A, B, … at the bottom. There, the open version repeats all the time, so that you can work on it.
+- All versions of a track share its length, start and sound. Each has its own audio, “Make audio” records all that are used.
+- The sketch view only knows version A.
+
 ## Projects and export
 Tap the project name.
 - **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
-- From the Loops view, the DAWproject contains every track as a looped clip of its own length, with the audio cut to exactly one pass and its tail laid over the beginning. The MIDI file contains the repetitions written out. Both run until all loops start together again, at most 64 bars.
+- From the Loops view, the DAWproject contains every track as a looped clip of its own length, with the audio cut to exactly one pass and its tail laid over the beginning. The MIDI file contains the repetitions written out. Every version change starts a new clip. Both run until all versions were heard and all loops start together again, usually at most 64 bars.
 - **Project file**: backup, without audio. The recordings can be made again from the notes.
 
 Projects and recordings are kept only in the browser on this device. They are lost if the browser app is deleted or its data is cleared.
