@@ -150,7 +150,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v24</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v25</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -227,7 +227,7 @@
 
 <div class="overlay" id="ovVer"><div class="sheet">
   <div class="shead"><h2 id="vh"></h2><button data-close>Done</button></div>
-  <div class="fld"><p id="vnow" style="margin-top:0"></p><div class="r" style="margin-top:10px"><button class="go" id="vnew">New version from here</button><button id="vedit"></button></div><p>A new version starts as a copy. It repeats from here on, until the next change.</p></div>
+  <div class="fld"><p id="vnow" style="margin-top:0"></p><div class="r" style="margin-top:10px"><button class="go" id="vnew">New version from here</button><button id="vempty">Empty version from here</button><button id="vedit"></button></div><p>A new version starts as a copy, an empty one is for playing something new. It repeats from here on, until the next change.</p></div>
   <div class="fld" id="vswf"><span class="lb">Switch from here on to</span><div class="r" id="vsw"></div></div>
   <div class="fld"><div class="r"><button id="vundo">Remove this change</button><button id="vdel" class="danger"></button></div></div>
 </div></div>
@@ -807,7 +807,7 @@ function capBlocks() {
   for (const n of heard) { const l = runs[runs.length - 1]; if (!l || l.key !== n.key || n.key === "free" && n.t - end > 2000) { runs.push({ key: n.key, len: n.len, notes: [n] }); end = n.end ?? now; } else { l.notes.push(n); end = Math.max(end, n.end ?? now); } }
   for (let i = runs.length - 1; i >= 0; i--) {
     const q = runs[i], kind = q.key.match(/^[a-z]+/)[0], t0 = q.notes[0].t, last = i === runs.length - 1, others = S.tracks.filter((t, k) => k !== S.cur && partOf(t).length);
-    const len = kind === "loop" ? q.len : kind === "loops" ? Math.max(sig, ...(others.length ? others : [cur()]).map(t => lpOf(t)[1] - lpOf(t)[0])) : sig, m = new Map();
+    const len = kind === "loop" ? q.len : kind === "loops" ? Math.max(sig, ...(others.length && cur().vs.length < 2 ? others : [cur()]).map(t => lpOf(t)[1] - lpOf(t)[0])) : sig, m = new Map();
     const at = x => kind === "free" ? (x.t - t0) * S.bpm / 60000 : x.at, put = (x, y, list) => { const k = Math.floor((y + .12) / len); if (!m.has(k)) m.set(k, { len, notes: [], ctl: [], k }); m.get(k)[list].push({ x, r: y - k * len }); };
     for (const n of q.notes) put(n, at(n), "notes");
     const t1 = runs[i + 1] ? runs[i + 1].notes[0].t : Infinity; for (const c of heardCtl) if (c.key === q.key && c.t >= t0 - 100 && c.t < t1) { const y = Math.max(0, at(c)); if (m.has(Math.floor((y + .12) / len))) put(c, y, "ctl"); }
@@ -826,7 +826,7 @@ function insertHeard() {
   snap(); let i = S.cur, fresh = false; const old = cur();
   if (old.notes.length) { fresh = true; i++; const t = newTrack("Track " + (S.tracks.length + 1), S.tracks.length); Object.assign(t, { mf: old.mf, zm: old.zm && { ...old.zm }, keep: old.keep, guide: old.guide, vol: old.vol }); S.tracks.splice(i, 0, t); }
   if (over()) openLoop(i); else pickTrack(i);
-  const t = cur(), others = S.tracks.some(x => x !== t && x.notes.length); c.a = c.song ? 0 : cfg.loops ? 0 : S.loop ? S.ls : 0; c.le = others ? S.le : 0; c.bars = S.bars; c.t = t; c.n = c.n0; CAP = c; capPut(); capView();
+  const t = cur(), others = S.tracks.some(x => x !== t && x.notes.length); c.fix = cfg.loops && t.vs.length > 1; c.a = c.song ? 0 : cfg.loops ? c.fix ? lpOf(t)[0] : 0 : S.loop ? S.ls : 0; c.le = others ? S.le : 0; c.bars = S.bars; c.t = t; c.n = c.n0; CAP = c; capPut(); capView();
   if (fresh) toast("Inserted into a new track with the same sound.");
 }
 function capPut() {
@@ -836,7 +836,7 @@ function capPut() {
     for (const { x, r } of b.ctl) t.ctl.push({ t: r960(Math.max(a, a + off + r)), s: x.s, a: x.a, b: x.b }); off += b.len;
   }
   c.len = off - (c.tail ? c.blocks[0].len : 0); S.bars = Math.max(c.bars, Math.ceil((a + off) / S.sig - 1e-6));
-  if (cfg.loops) t.lp = [c.song ? a : c.a, (c.song ? a : c.a) + c.len]; else if (S.loop && !c.song) S.le = Math.max(c.le, a + c.len);
+  if (c.fix) c.len = R.z - R.a; else if (cfg.loops) t.lp = [c.song ? a : c.a, (c.song ? a : c.a) + c.len]; else if (S.loop && !c.song) S.le = Math.max(c.le, a + c.len);
   sel.clear(); inLoop(); changed(); draw();
   $("capt1").textContent = `${t.notes.length} of ${c.blocks.reduce((q, b) => q + b.notes.length, 0)} notes, ${barsText(c.len)}`; $("capbar").hidden = false;
   $("capmore").disabled = c.n >= c.blocks.length || c.blocks.slice(0, c.n + 1).reduce((q, b) => q + b.len, c.a) > 256 * S.sig; $("capless").disabled = c.n <= (c.tail ? 2 : 1);
@@ -1165,7 +1165,8 @@ function versBar() {
 function verSheet(i, k) {
   pickTrack(i); if (S.cur !== i) return; const t = cur(), v = seqAt(t, k), n = R.z - R.a, here = t.seq.some(x => x[0] === k), go = fn => { snap(); fn(); resync(); changed(); draw(); $("ovVer").classList.remove("open"); };
   $("vh").textContent = `${t.name}, pass ${k + 1} (bar ${barPos(k * n)})`; $("vnow").textContent = `Version ${letter(v)} plays here.`; $("vedit").textContent = "Edit version " + letter(v); $("vedit").onclick = () => { $("ovVer").classList.remove("open"); openLoop(i, v, k); };
-  $("vnew").disabled = t.vs.length >= 26; $("vnew").onclick = () => { const w = t.vs.length; go(() => { const c = ver(t, v); t.vs.push(JSON.parse(JSON.stringify({ notes: c.notes, ctl: c.ctl, la: c.la }))); setFrom(t, k, w); }); openLoop(i, w, k); toast(`Version ${letter(w)} is a copy of ${letter(v)}. Change it now.`); };
+  const add = (c, text) => { const w = t.vs.length; go(() => { t.vs.push(JSON.parse(JSON.stringify(c))); setFrom(t, k, w); }); openLoop(i, w, k); toast(`Version ${letter(w)} ${text}`); };
+  $("vnew").disabled = $("vempty").disabled = t.vs.length >= 26; $("vnew").onclick = () => { const c = ver(t, v); add({ notes: c.notes, ctl: c.ctl, la: c.la }, `is a copy of ${letter(v)}. Change it now.`); }; $("vempty").onclick = () => add({ notes: [], ctl: [], la: null }, "is empty. Record with ● or use Capture.");
   $("vswf").hidden = t.vs.length < 2; $("vsw").textContent = ""; t.vs.forEach((_, w) => { const b = document.createElement("button"); b.textContent = letter(w); b.style.minWidth = "56px"; if (w === v) { b.className = "on"; b.disabled = true; } else b.onclick = () => go(() => setFrom(t, k, w)); $("vsw").append(b); });
   $("vundo").hidden = !here; $("vundo").onclick = () => go(() => { t.seq = t.seq.filter(x => x[0] !== k); tidySeq(t); });
   $("vdel").hidden = !v; $("vdel").textContent = "Delete version " + letter(v); $("vdel").onclick = () => go(() => { t.vs.splice(v, 1); t.seq = t.seq.filter(x => x[1] !== v).map(x => [x[0], x[1] > v ? x[1] - 1 : x[1]]); tidySeq(t); });

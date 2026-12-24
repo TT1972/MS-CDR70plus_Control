@@ -86,6 +86,7 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 ### Versions of a loop
 Tap any repetition in the overview to change the loop from that point on, for example A A A B B A.
 - **New version from here** makes a copy and opens it in the piano roll. It repeats from there on.
+- **Empty version from here** is for playing something new: record with ● or use Capture. The loop length stays. With Capture, “Earlier” then moves the start back; what does not fit into the loop lies behind its end.
 - **Switch from here on to** returns to an earlier version, such as A. Tap the repetition where it should come back.
 - **Remove this change** lets the version before it play on. **Delete version** removes a version everywhere.
 - With more than one version, the piano roll shows A, B, … at the bottom. There, the open version repeats all the time, so that you can work on it.
