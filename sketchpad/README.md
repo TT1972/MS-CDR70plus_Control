@@ -33,6 +33,7 @@ A typical way to work:
 - **●** records after a one bar count-in. With Loop on, every pass adds to the track. Velocity, pitch bend, controllers and aftertouch are recorded too.
 - Tap the “Bars” button next to Loop to set the loop length and start, or use the loop slider below the bar numbers: drag a grip to move the start or the end, drag between the grips to move the whole loop. The grips snap to bars, or to beats when zoomed in. Hold a grip at the right edge to scroll on; past the end the project gets longer. Dragging across the bar numbers draws a new loop. Tap the ruler to move the start position. **|◀** goes back to the start.
 - Tap the tempo to change tempo, length and beats per bar.
+- **Stop** keeps the position, ▶ goes on from there. A note that is sounding at that point is played again. |◀ goes back to the start. After a recording, the position goes back to where the recording began.
 - Settings > Stop at the end of the bar: playback and recording finish the current bar. Tap twice to stop at once.
 
 ### Capture: keep what you just played

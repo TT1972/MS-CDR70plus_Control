@@ -152,7 +152,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v28</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v29</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -524,9 +524,14 @@ async function start(rec, print) {
   if (cfg.clock) synth([0xFA], t0);
   tickRate(); tick(); wake(true); top1(); raf();
 }
-function stop() {
+// Playback goes on from where it was stopped. A recording goes back to where it began, the end of the song to the beginning.
+function stop(stay) {
   E.gen++; E.starting = false; if (!E.on) return;
   const now = performance.now(); if (E.rec) endTake(now);
+  else if (!stay && !E.print && now >= E.first) {
+    let b = E.stopAt === null ? posAt(now) : E.barStop === null ? songLen() : E.barStop; if (looping() && b >= S.le - 1e-6 && E.head <= S.le + 1e-6) b = S.ls;
+    E.start = !lm() && b >= songLen() - 1e-6 ? 0 : Math.max(0, b);
+  }
   E.on = false; E.rec = false; sendGen++; for (const x of E.src) try { x.src.stop(ac.currentTime + .03); } catch (e) {} E.src = [];
   if (E.print) { E.start = E.back; E.print = null; } tickRate();
   try { if (mfOut && mfOut.clear) { mfOut.clear(); clkAt = now; } } catch (e) {}
@@ -550,7 +555,7 @@ function toggleRec() {
   if (E.rec) { endTake(performance.now()); E.rec = false; } else { snap(); E.rec = true; }
   top1(); need = true;
 }
-function locate(b) { E.start = cfg.loops ? ledK * (R.z - R.a) + (b >= R.a && b < R.z ? b - R.a : 0) : clamp(b, 0, songLen() - MIN); if (E.on && !E.rec) { stop(); start(false); } else need = true; }
+function locate(b) { E.start = cfg.loops ? ledK * (R.z - R.a) + (b >= R.a && b < R.z ? b - R.a : 0) : clamp(b, 0, songLen() - MIN); if (E.on && !E.rec) { stop(true); start(false); } else need = true; }
 function retempo() { if (!E.on) return; const s = E.segs[E.segs.length - 1]; if (s.bpm === S.bpm) return; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: E.head, bpm: S.bpm, pass: s.pass }); }
 // Loops view: a loop has changed during playback. Audio that still fits plays on, the rest starts again at its new place.
 function resync() { if (!E.on || !lm()) return; const s = E.segs[E.segs.length - 1]; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: E.head, bpm: S.bpm, pass: s.pass, keep: true }); if (E.segs.length > 12) E.segs.shift(); }
@@ -609,6 +614,8 @@ function schedule(s, a, b, end, perf) {
         const d = Math.min(n.d, q.end - n.t);
         if (mine) evs.push([n.t + q.o, 1, n, d]); else guideAt(perf(n.t + q.o), n, d * secs, t.guide, Math.min(t.vol, 1.5));
       }
+      // Playback starts inside a note: play the rest of it
+      if (!E.print && a === E.start && s === E.segs[0]) for (const n of t.notes) if (n.t < q.lo - 1e-6 && n.t >= (lm() ? lpOf(t)[0] : 0) && Math.min(n.t + n.d, q.end) - q.lo > .1 && n._skip !== q.k) { const d = Math.min(n.t + n.d, q.end) - q.lo; if (mine) evs.push([at, 1, n, d]); else guideAt(perf(at), n, d * secs, t.guide, Math.min(t.vol, 1.5)); }
       if (mine) for (const c of t.ctl) if (c.t >= q.lo && c.t < q.hi && c._skip !== q.k) evs.push([c.t + q.o, 0, c]);
     }
   });
@@ -1198,7 +1205,7 @@ function openView(fn) { if (E.on) { E.offs.forEach(o => synth([0x80 | ch(), o.p,
 let start0 = 0;
 function openLoop(i, v, k) {
   if (printing) return; pickTrack(i); if (S.cur !== i) return; if (!led) start0 = E.start;
-  openView(() => { led = true; ledV = v === undefined ? seqAt(cur(), 0) : v; ledK = k || 0; settle(); sel.clear(); if (!E.on) E.start = ledK * (R.z - R.a); resync(); });
+  openView(() => { led = true; ledV = v === undefined ? seqAt(cur(), 0) : v; ledK = k || 0; settle(); sel.clear(); if (!E.on) E.start = ledK * (R.z - R.a) + E.start % (R.z - R.a); resync(); });
 }
 $("lpb").onclick = () => {
   if (printing || !noRec()) return; capEnd(); if (led) { openView(() => { led = false; ledV = ledK = 0; settle(); sel.clear(); E.start = start0; resync(); }); return; }
@@ -1222,7 +1229,7 @@ function verSheet(i, k) {
   openO("ovVer");
 }
 const laneUnit = () => Math.max((cfg.lbars || 8) * S.sig, S.sig + Math.max(...S.tracks.map(t => { const [a, z] = lpOf(t); return z - a; })));
-function goTo(b) { E.start = b; if (b < lx || b >= lx + laneUnit()) lx = Math.floor(b / laneUnit()) * laneUnit(); if (E.on && !E.rec) { stop(); start(false); } top1(); lanes(); }
+function goTo(b) { E.start = b; if (b < lx || b >= lx + laneUnit()) lx = Math.floor(b / laneUnit()) * laneUnit(); if (E.on && !E.rec) { stop(true); start(false); } top1(); lanes(); }
 $("lview").onchange = () => { cfg.lbars = +$("lview").value; saveCfg(); lx = Math.floor((E.on ? Math.max(0, nowBeat()) : E.start) / laneUnit()) * laneUnit(); lanes(); };
 // Swipe sideways to move along the time line, tap for the rest
 function laneTouch(c, tap) {
