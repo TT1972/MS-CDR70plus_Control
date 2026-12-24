@@ -33,7 +33,7 @@ Page: https://tt1972.github.io/MS-CDR70plus_Control/
 | **Learn** | Only shown when a MIDI controller is chosen: assign controller knobs to sliders (see chapter 8) |
 | **Fav.** | Shows the favorites (★ in the detail view) of the current patch as big vertical faders. ◀ ▶ in its header switch patches; **Close** returns. Edits are not stored until you tap **Store**. |
 | **Live** | Opens the **performance mode** with setlists (see chapter 9) |
-| **DAW** | Opens the [MIDI Sketchpad](sketchpad/README.md), a recorder for MIDI and audio sketches. Bypass or solo is ended first. **MS-70 ›** there brings you back |
+| **DAW** | Opens the [MIDI Sketchpad](sketchpad/README.md), a recorder for MIDI and audio sketches. Bypass or solo is ended first. **MS-70 ›** there brings you back. Opened that way, the Sketchpad keeps playing, and **Play** next to **DAW** starts and stops it |
 | ☰ | Opens the **library** and tools |
 
 Below the bar, a status line shows progress and messages.

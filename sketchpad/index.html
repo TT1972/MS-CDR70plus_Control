@@ -85,6 +85,7 @@
   .mt.lv i { background:var(--acc); }
 
   .moving > * { transition:transform .15s; } .moving > .lift { transition:none; position:relative; z-index:5; opacity:.92; filter:drop-shadow(0 6px 14px #000); }
+  #pedal { position:fixed; inset:0; z-index:90; background:var(--bg); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } #pedal iframe { display:block; width:100%; height:100%; border:0; }
   #lanes { display:none; flex:1; overflow:auto; padding:8px; flex-direction:column; gap:8px; } #lpall, #lview { display:none; }
   .over #lanes { display:flex; } .over #tracks, .over #roll, .over #looplen, .loops #loop { display:none; } .over #lpall, .over #lview { display:block; }
   .over #bottom > :not(#mix):not(#lpb):not(#lpall):not(#lview):not(#chord):not(#verbox) { display:none; }
@@ -151,7 +152,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v27</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v28</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -362,12 +363,36 @@ function ports() {
   const oldIn = mfIn, oldZ = zmIn; mfIn = pick(midi.inputs, cfg.inp, /mini\s?freak/i);
   zmOut = pick(midi.outputs, "", /zoom ms/i); zmIn = pick(midi.inputs, "", /zoom ms/i);
   if (oldIn && oldIn !== mfIn && oldIn !== zmIn) oldIn.onmidimessage = null;
-  if (mfIn) mfIn.onmidimessage = onKeys;
-  if (zmIn && zmOut) { if (zmIn !== oldZ || Z.id === null) { zmIn.onmidimessage = onZoom; Z.id = null; send(zmOut, [0xF0, 0x7E, 0x7F, 6, 1, 0xF7]); } }
+  if (mfIn) mfIn.onmidimessage = e => { tee(mfIn, e); onKeys(e); };
+  if (zmIn && zmOut) { if (zmIn !== oldZ || Z.id === null) { zmIn.onmidimessage = e => { tee(zmIn, e); onZoom(e); }; Z.id = null; send(zmOut, [0xF0, 0x7E, 0x7F, 6, 1, 0xF7]); } }
   else { Z.id = null; Z.prog = null; fresh(); }
   const fill = (id, map, now) => { const s = $(id); s.textContent = ""; each(map, p => s.add(new Option(p.name, p.name))); if (!now) s.add(new Option("none", "")); s.value = now ? now.name : ""; };
   fill("selOut", midi.outputs, mfOut); fill("selIn", midi.inputs, mfIn);
-  $("midimsg").textContent = "Connected."; heads();
+  $("midimsg").textContent = "Connected."; heads(); if (pedalView && pedalView.acc.onstatechange) pedalView.acc.onstatechange();
+}
+// The pedal app opens in a frame on top, so that playback goes on. It gets the MIDI ports from here, as only one page can listen to a port.
+let pedalView = null;
+const tee = (p, e) => { const f = pedalView && pedalView.hear.get(p.id); if (f) f(e); };
+function sharedMidi(fr) {
+  const made = new Map(), port = (p, input) => {
+    const key = (input ? "i" : "o") + p.id; if (made.has(key)) return made.get(key);
+    const q = { get name() { return p.name; }, get state() { return p.state; }, id: p.id, send: b => p.send(b) };
+    if (input) Object.defineProperty(q, "onmidimessage", { get: () => fr.hear.get(p.id) || null, set: f => { if (f) fr.hear.set(p.id, f); else fr.hear.delete(p.id); if (p !== mfIn && p !== zmIn) { p.onmidimessage = f ? e => tee(p, e) : null; if (f) fr.own.add(p); } } });
+    made.set(key, q); return q;
+  };
+  return { onstatechange: null, inputs: { forEach: f => midi.inputs.forEach(p => f(port(p, true))) }, outputs: { forEach: f => midi.outputs.forEach(p => f(port(p, false))) } };
+}
+window.pedalHost = {
+  access: async () => { await connect(); if (!midi) throw new Error("no MIDI access"); return pedalView.acc; },
+  playing: () => E.on || E.starting, play: () => $("play").click(), close: () => closePedal(),
+};
+function openPedal() {
+  if (pedalView) return; const el = document.createElement("iframe"), box = document.createElement("div"); box.id = "pedal"; el.title = "MS-70CDR+ pedal app";
+  dryOff(); clearTimeout(Z.t); saveNow(); pedalView = { box, hear: new Map(), own: new Set() }; pedalView.acc = sharedMidi(pedalView); el.src = "../?v=" + $("ver").textContent.slice(1); box.append(el); document.body.append(box); gains();
+}
+function closePedal() {
+  if (!pedalView) return; const f = pedalView; pedalView = null; f.own.forEach(p => { if (p !== mfIn && p !== zmIn) p.onmidimessage = null; });
+  gains(); setTimeout(() => f.box.remove(), 0); if (zmOut) send(zmOut, [0xF0, 0x7E, 0x7F, 6, 1, 0xF7]);      // read the patch again, it may have changed
 }
 function heads() { $("dMF").className = mfOut ? "ok" : ""; $("dZM").className = Z.id !== null ? "ok" : ""; if ($("ovTrack").classList.contains("open")) trackSheet(); }
 function send(port, bytes, at) { if (port) try { at ? port.send(bytes, at) : port.send(bytes); } catch (e) { console.warn(e); } }
@@ -406,10 +431,10 @@ const zoom = b => send(zmOut, [0xF0, 0x52, 0, Z.id, ...b, 0xF7]);
 function askName() { clearTimeout(Z.t); Z.t = setTimeout(() => { if (Z.id !== null) zoom([0x64, 0x13]); }, 250); }
 function onZoom(ev) {
   const d = ev.data, st = d[0] & 0xF0;
-  if (d[0] === 0xF0 && d[1] === 0x7E && d[3] === 6 && d[4] === 2 && d[5] === 0x52) { Z.id = d[6]; zoom([0x50]); zoom([0x44]); zoom([0x33]); heads(); return; }
+  if (d[0] === 0xF0 && d[1] === 0x7E && d[3] === 6 && d[4] === 2 && d[5] === 0x52) { Z.id = d[6]; if (pedalView) return; zoom([0x50]); zoom([0x44]); zoom([0x33]); heads(); return; }
   if (st === 0xB0 && d[1] === 0x20) { Z.bank = d[2]; return; }
-  if (st === 0xC0) { Z.prog = d[1]; Z.name = ""; const w = Z.want; fresh(); Z.want = w; askName(); heads(); return; }
-  if (d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== Z.id) return;
+  if (st === 0xC0) { Z.prog = d[1]; Z.name = ""; const w = Z.want; fresh(); if (pedalView) return; Z.want = w; askName(); heads(); return; }
+  if (pedalView || d[0] !== 0xF0 || d[1] !== 0x52 || d[3] !== Z.id) return;
   if (d[4] === 0x43 && d.length > 13) { Z.num = d[5] + (d[6] << 7) || 100; Z.per = d[11] + (d[12] << 7) || 10; }
   if (d[4] === 0x64 && d[5] === 0x12) { const raw = unpack(d, 9, d.length - 2); Z.name = patchName(raw); if (!Z.dry) { Z.fx = patchFx(raw); if (Z.want) dryOn(); } const t = cur(); if (t.zm && t.zm.slot === zslot() && Z.name && t.zm.name !== Z.name) { t.zm.name = Z.name; changed(); tracks(); } heads(); }
 }
@@ -480,7 +505,7 @@ function segAt(t) { let s = E.segs[0]; for (const x of E.segs) if (x.perf <= t) 
 function posAt(t) { const s = segAt(t); return s.song + (t - s.perf) / ms(s); }
 const audible = t => S.tracks.some(x => x.solo) ? t.solo : !t.mute;
 const looping = () => S.loop && !E.print && !cfg.loops;
-const live = (t, i) => i === S.cur && (E.print || (cfg.loops ? led || !playsTake(t) : !(t.useAudio && hasTake(t))));     // plays on the synth
+const live = (t, i) => i === S.cur && (E.print || pedalView || (cfg.loops ? led || !playsTake(t) : !(t.useAudio && hasTake(t))));     // plays on the synth
 async function start(rec, print) {
   if (E.on || E.starting || printing && !print) return; E.starting = true;
   const gen = ++E.gen; await audioOn(); if (!midi) connect();
@@ -1164,11 +1189,7 @@ document.querySelectorAll(".overlay").forEach(o => { o.addEventListener("click",
 $("play").onclick = () => printing ? cancelPrint() : E.on || E.starting ? stopSoon() : start(false); $("rec").onclick = toggleRec; $("home").onclick = () => { if (over()) { goTo(0); return; } locate(R.on ? R.a : 0); V.x = cfg.loops ? R.a : E.start; bound(); top1(); };
 $("click").onclick = () => { cfg.click = !cfg.click; saveCfg(); top1(); }; $("loop").onclick = () => { S.loop = !S.loop; changed(); top1(); };
 
-$("fxapp").onclick = async () => {
-  if (E.rec) { toast("Stop recording first."); return; }
-  const was = E.on; stop(); dryOff(); saveNow(); if (was) await new Promise(r => setTimeout(r, LOOK + 100));   // let the planned note-offs go out
-  location.href = "../";
-};
+$("fxapp").onclick = () => { if (noRec()) openPedal(); };
 
 /* Loops view */
 function views() { document.body.classList.toggle("loops", cfg.loops); document.body.classList.toggle("over", over()); $("lpb").textContent = !cfg.loops ? "Loops" : led ? "‹ Loops" : "‹ Sketch"; $("lpb").setAttribute("aria-label", !cfg.loops ? "Open the Loops view" : led ? "Back to all loops" : "Back to the sketch view"); }

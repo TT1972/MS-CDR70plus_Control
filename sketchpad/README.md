@@ -106,7 +106,7 @@ Tap the project name.
 Projects and recordings are kept only in the browser on this device. They are lost if the browser app is deleted or its data is cleared.
 
 ## Good to know
-- “MS-70 ›” opens the [pedal app](../MANUAL.md), “DAW” there brings you back. Playback stops and the project is saved.
+- “MS-70 ›” opens the [pedal app](../MANUAL.md), “DAW” there brings you back. Playback goes on, so you can shape the pedal sound while the selected track plays on the MiniFreak, also if it has an audio recording. “Play” next to “DAW” starts and stops the Sketchpad. The pedal stays as you leave it there.
 - The arrow at the bottom right reloads the page to get a new version. The number below is the version. GitHub Pages can take up to 10 minutes to deliver an update.
 - Undo and redo work until you reload or leave the page.
 
