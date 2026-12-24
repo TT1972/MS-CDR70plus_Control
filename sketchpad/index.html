@@ -48,7 +48,7 @@
   .trk button.m.on { background:var(--warn); border-color:var(--warn); }
   #roll { flex:1; position:relative; min-width:0; }
   #cv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
-  #bottom { border-top:1px solid var(--line); }
+  #bottom, #capbar { border-top:1px solid var(--line); } #capbar { background:var(--card); }
   #bottom .sep { width:1px; height:28px; background:var(--line); }
   #verbox { margin-left:auto; display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--dim); font-size:13px; line-height:1; } #reload { min-height:0; width:44px; height:32px; padding:0; display:flex; align-items:center; justify-content:center; } #reload:disabled svg { animation:turn 1s linear infinite; } @keyframes turn { to { transform:rotate(360deg); } }
   #chord { flex:1 1 0; min-width:0; min-height:24px; padding-left:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; color:var(--dim); } #chord b { font-size:20px; color:var(--fg); } #chord.off { opacity:.45; }
@@ -108,6 +108,7 @@
   <button id="home" aria-label="Back to start"><svg viewBox="0 0 20 16" width="20" height="16" fill="currentColor" aria-hidden="true"><path d="M2 1h3v14H2zM18 1v14L6 8z"/></svg></button>
   <button id="play" aria-label="Play">▶&#xFE0E;</button>
   <button id="rec" aria-label="Record">●</button>
+  <button id="capt" aria-label="Insert what you just played" disabled>Capture</button>
   <div id="pos">1.1</div>
   <button id="tempo">120 BPM</button>
   <button id="click">Click</button>
@@ -123,6 +124,9 @@
   <div id="tracks"></div>
   <div id="roll"><canvas id="cv"></canvas></div>
   <div id="lanes"></div>
+</div>
+<div class="bar" id="capbar" hidden>
+  <b id="capt1"></b><button id="capmore">◀&#xFE0E; Earlier</button><button id="capless">Less</button><span style="flex:1"></span><button id="capno" class="danger">Discard</button><button id="capok" class="go">Keep</button>
 </div>
 <div class="bar" id="bottom">
   <button data-tool="edit">Edit</button><button data-tool="draw">Draw</button><button data-tool="select">Select</button>
@@ -142,7 +146,7 @@
   <button id="lpb">Loops</button><button id="lpall"></button>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v22</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v23</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -279,10 +283,10 @@ function saveNow() {
 function changed() { dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 500); need = true; }
 addEventListener("pagehide", () => { printing = null; stop(); dryOff(); saveNow(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
 // Undo keeps whole snapshots, sketches are small
-function snap() { past.push(clean()); if (past.length > 60) past.shift(); future = []; undoBtns(); }
+function snap() { capEnd(); past.push(clean()); if (past.length > 60) past.shift(); future = []; undoBtns(); }
 function undoBtns() { $("undo").disabled = !past.length; $("redo").disabled = !future.length; }
 function step(from, to) {
-  if (!from.length || E.rec) return;
+  if (!from.length || E.rec) return; capEnd();
   to.push(clean()); const c = S.cur; S = JSON.parse(from.pop()); S.cur = clamp(c, 0, S.tracks.length - 1); loadTakes(); sel.clear(); undoBtns(); changed(); resync(); draw();
 }
 // Also checks files from outside, so every field is validated
@@ -307,7 +311,7 @@ function sanitize(p) {
   return q;
 }
 function useProject(p) {
-  if (S) { stop(); saveNow(); }
+  if (S) { stop(); saveNow(); } capEnd();
   S = p; takes.clear(); loadTakes(); sel.clear(); past = []; future = []; undoBtns(); E.start = 0; led = false; views(); dirty = true; saveNow(); fitView(); draw(); recall();
 }
 
@@ -712,6 +716,7 @@ function onKeys(ev) {
   const on = st === 0x90 && d[2] > 0;
   if (cal && on) cal(t);
   if (on) { held.add(d[1]); need = true; } else if (st === 0x80 || st === 0x90) { held.delete(d[1]); need = true; }
+  if (!E.rec && !printing && !cal) hear(d, st, on, t);
   if (!E.on || !E.rec) return;
   if (on) {
     if (E.sent.some(x => x.p === d[1] && Math.abs(x.perf - t) < 30)) return;    // echo of our own playback
@@ -745,6 +750,72 @@ function control(s, a, b, t) {
   tr.ctl = tr.ctl.filter(c => !(same(c) && c.t >= from && c.t <= x && c._skip !== pass));
   tr.ctl.push({ t: x, s, a, b, _skip: pass }); ctlLast[k] = { x, pass, gen: E.gen }; changed();
 }
+
+/* ===== capture ===== */
+// Everything played without recording is kept in memory. Capture puts the end of it into the track, Earlier adds what came before.
+const KEEP = 1000;                                  // notes; four times as many controller events
+let heard = [], heardCtl = [], CAP = null;
+const heardOn = new Map();
+// Where an event was played. key: events with the same key share one time line. at: position on it in beats, or null if nothing was running
+function placeOf(t) {
+  if (!E.on || t < E.first - 60) return { key: "free", at: null };
+  const g = posAt(Math.max(t, E.first)), s = segAt(t);
+  if (cfg.loops) return { key: "loops" + E.gen, at: g };
+  if (S.loop && g >= S.ls && g < S.le) return { key: ["loop", E.gen, S.ls, S.le].join(), at: s.pass * (S.le - S.ls) + g - S.ls, len: S.le - S.ls };
+  return { key: "song" + E.gen, at: g };
+}
+function hear(d, st, on, t) {
+  if (on) {
+    if (E.on && E.sent.some(x => x.p === d[1] && Math.abs(x.perf - t) < 30)) return;    // echo of our own playback
+    const o = heardOn.get(d[1]); if (o) o.end = t;
+    const n = { p: d[1], v: d[2], t, end: null, bpm: S.bpm, ...placeOf(t) }; heardOn.set(d[1], n); heard.push(n); if (heard.length > KEEP) heard.shift(); $("capt").disabled = false;
+  } else if (st === 0x80 || st === 0x90) { const o = heardOn.get(d[1]); if (o) { o.end = t; heardOn.delete(d[1]); } }
+  else if (st === 0xB0 && d[1] !== 32 && d[1] < 120 || st === 0xD0 || st === 0xE0) { heardCtl.push({ s: st, a: d[1], b: d[2] || 0, t, ...placeOf(t) }); if (heardCtl.length > 4 * KEEP) heardCtl.shift(); }
+}
+// Cuts the memory into blocks, newest first: one pass of the running loop, or one bar if nothing looped. Free playing starts on a bar after every pause.
+function capBlocks() {
+  const now = performance.now(), runs = [], sig = S.sig, blocks = []; let end = -Infinity, n0 = 0;
+  for (const n of heard) { const l = runs[runs.length - 1]; if (!l || l.key !== n.key || n.key === "free" && n.t - end > 2000) { runs.push({ key: n.key, len: n.len, notes: [n] }); end = n.end ?? now; } else { l.notes.push(n); end = Math.max(end, n.end ?? now); } }
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const q = runs[i], kind = q.key.match(/^[a-z]+/)[0], t0 = q.notes[0].t, last = i === runs.length - 1, others = S.tracks.filter((t, k) => k !== S.cur && partOf(t).length);
+    const len = kind === "loop" ? q.len : kind === "loops" ? Math.max(sig, ...(others.length ? others : [cur()]).map(t => lpOf(t)[1] - lpOf(t)[0])) : sig, m = new Map();
+    const at = x => kind === "free" ? (x.t - t0) * S.bpm / 60000 : x.at, put = (x, y, list) => { const k = Math.floor((y + .12) / len); if (!m.has(k)) m.set(k, { len, notes: [], ctl: [], k }); m.get(k)[list].push({ x, r: y - k * len }); };
+    for (const n of q.notes) put(n, at(n), "notes");
+    const t1 = runs[i + 1] ? runs[i + 1].notes[0].t : Infinity; for (const c of heardCtl) if (c.key === q.key && c.t >= t0 - 100 && c.t < t1) { const y = Math.max(0, at(c)); if (m.has(Math.floor((y + .12) / len))) put(c, y, "ctl"); }
+    const ks = [...m.keys()].sort((a, b) => b - a);
+    // silent bars belong to the music, silent passes of a loop do not
+    if (kind === "free" || kind === "song") for (let k = ks[0]; k >= ks[ks.length - 1]; k--) blocks.push(m.get(k) || { len, notes: [], ctl: [], k }); else for (const k of ks) blocks.push(m.get(k));
+    if (last) { n0 = kind === "loop" || kind === "loops" ? 1 : Math.min(8, blocks.length); if (kind === "song") { const gap = blocks.findIndex(b => !b.notes.length); if (gap > 0) n0 = Math.min(n0, gap); return { blocks, n0, song: true }; } }
+  }
+  return { blocks, n0, song: false };
+}
+function insertHeard() {
+  if (printing || !heard.length) return; if (E.rec) { toast("Stop recording first."); return; } capEnd();
+  const c = capBlocks(), b = c.blocks, only = b[0].notes.every(n => n.r < .3);
+  // A last chord on the first beat after the phrase is inserted, but does not make the loop longer
+  c.tail = !c.song && b.length > 1 && only && b[1].notes.length > 0 && b[0].notes[0].x.key === b[1].notes[0].x.key; if (c.tail) c.n0 = Math.max(2, c.n0);
+  snap(); let i = S.cur, fresh = false; const old = cur();
+  if (old.notes.length) { fresh = true; i++; const t = newTrack("Track " + (S.tracks.length + 1), S.tracks.length); Object.assign(t, { mf: old.mf, zm: old.zm && { ...old.zm }, keep: old.keep, guide: old.guide, vol: old.vol }); S.tracks.splice(i, 0, t); }
+  if (over()) openLoop(i); else pickTrack(i);
+  const t = cur(), others = S.tracks.some(x => x !== t && x.notes.length); c.a = c.song ? 0 : cfg.loops ? 0 : S.loop ? S.ls : 0; c.le = others ? S.le : 0; c.bars = S.bars; c.t = t; c.n = c.n0; CAP = c; capPut(); capView();
+  if (fresh) toast("Inserted into a new track with the same sound.");
+}
+function capPut() {
+  const c = CAP, t = c.t, bs = c.blocks.slice(0, c.n).reverse(), now = performance.now(), a = c.song ? bs[0].k * S.sig : c.a; let off = 0; t.notes = []; t.ctl = [];
+  for (const b of bs) {
+    for (const { x, r } of b.notes) t.notes.push({ t: Math.max(0, r960(Math.max(a, a + off + r))), d: Math.max(MIN, r960(((x.end ?? now) - x.t) * (x.at === null ? S.bpm : x.bpm) / 60000)), p: x.p, v: x.v });
+    for (const { x, r } of b.ctl) t.ctl.push({ t: r960(Math.max(a, a + off + r)), s: x.s, a: x.a, b: x.b }); off += b.len;
+  }
+  c.len = off - (c.tail ? c.blocks[0].len : 0); S.bars = Math.max(c.bars, Math.ceil((a + off) / S.sig - 1e-6));
+  if (cfg.loops) t.lp = [c.song ? a : c.a, (c.song ? a : c.a) + c.len]; else if (S.loop && !c.song) S.le = Math.max(c.le, a + c.len);
+  sel.clear(); inLoop(); changed(); draw();
+  $("capt1").textContent = `${t.notes.length} of ${c.blocks.reduce((q, b) => q + b.notes.length, 0)} notes, ${barsText(c.len)}`; $("capbar").hidden = false;
+  $("capmore").disabled = c.n >= c.blocks.length || c.blocks.slice(0, c.n + 1).reduce((q, b) => q + b.len, c.a) > 256 * S.sig; $("capless").disabled = c.n <= (c.tail ? 2 : 1);
+}
+function capView() { size(); fitView(); V.bw = clamp((V.w - KW) / clamp(CAP.len, S.sig, 8 * S.sig), 6, 400); V.x = CAP.song ? cur().notes.length ? Math.floor(Math.min(...cur().notes.map(n => n.t)) / S.sig) * S.sig : 0 : CAP.a; bound(); need = true; }
+function capEnd() { if (CAP) { CAP = null; $("capbar").hidden = true; } }
+function capStep(d) { const c = CAP; if (!c) return; do c.n += d; while (c.n > 1 && c.n < c.blocks.length && !c.blocks[c.n - 1].notes.length); capPut(); capView(); }      // skip silent bars
+$("capt").onclick = insertHeard; $("capmore").onclick = () => capStep(1); $("capless").onclick = () => capStep(-1); $("capok").onclick = capEnd; $("capno").onclick = () => { step(past, future); toast("Discarded. Capture brings it back."); };
 
 /* ===== calibration of the click delay ===== */
 let cal = null;
@@ -1024,7 +1095,7 @@ function addBtn() {
   const add = document.createElement("button"); add.id = "add"; add.textContent = "+ Track"; add.onclick = () => { snap(); S.tracks.push(newTrack("Track " + (S.tracks.length + 1), S.tracks.length)); pickTrack(S.tracks.length - 1); changed(); }; return add;
 }
 function pickTrack(i) {
-  if (printing) return;
+  if (printing) return; if (i !== S.cur) capEnd();
   if (i === S.cur) { return; } if (E.rec) { toast("Stop recording before you change the track."); return; }
   if (E.on) { E.offs.forEach(o => synth([0x80 | ch(), o.p, 0], performance.now() + LOOK)); E.offs = []; }
   S.cur = i; sel.clear(); changed(); draw(); recall(true); gains();
@@ -1048,7 +1119,7 @@ function views() { document.body.classList.toggle("loops", cfg.loops); document.
 function openView(fn) { if (E.on) { E.offs.forEach(o => synth([0x80 | ch(), o.p, 0], performance.now() + LOOK)); E.offs = []; } fn(); views(); size(); if (!over()) fitView(); draw(); gains(); }
 function openLoop(i) { if (printing) return; pickTrack(i); if (S.cur === i) openView(() => { led = true; }); }
 $("lpb").onclick = () => {
-  if (printing || !noRec()) return; if (led) { openView(() => { led = false; }); return; }
+  if (printing || !noRec()) return; capEnd(); if (led) { openView(() => { led = false; }); return; }
   stop(); sel.clear(); cfg.loops = !cfg.loops; saveCfg(); E.start = cfg.loops || !S.loop ? 0 : S.ls; openView(() => {});
 };
 $("lpall").onclick = () => printTracks(stale());

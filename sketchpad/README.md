@@ -33,6 +33,13 @@ A typical way to work:
 - Tap the tempo to change tempo, length and beats per bar.
 - Settings > Stop at the end of the bar: playback and recording finish the current bar. Tap twice to stop at once.
 
+### Capture: keep what you just played
+The app remembers the last 1000 notes played without recording, with their controllers. **Capture** inserts the end of them into the selected track. If that track already has notes, a new track with the same sound is made.
+- A strip then shows how much was inserted. **◀ Earlier** adds what came before, up to everything remembered, **Less** takes it away again. **Keep** finishes, **Discard** removes it. Editing the notes also keeps them.
+- **While a loop plays**, one pass of it is inserted, in time with the loop. In the Loops view, the longest loop of the other tracks counts. Without a loop, notes land where you played them.
+- **While stopped**, the last phrase is inserted from bar 1, at most 8 bars. A pause of 2 seconds separates phrases. Its beats fit the grid only if you played at the tempo set in the app, so let the click run if you want a tight grid.
+- The memory is emptied when you reload or leave the page.
+
 ### Tempo sync with the MiniFreak
 Both are in the tempo sheet:
 - **MiniFreak follows this tempo** sends MIDI clock all the time, also while stopped.
@@ -90,4 +97,4 @@ Projects and recordings are kept only in the browser on this device. They are lo
 - Undo and redo work until you reload or leave the page.
 
 ## Tested so far
-Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet. The Loops view has only been tested with simulated devices.
+Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet. The audio functions of the Loops view and Capture have only been tested with simulated devices.
