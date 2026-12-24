@@ -170,6 +170,7 @@
   <button id="favBtn" title="Favorite parameters of this patch as big faders">Fav.</button>
   <button id="perfBtn" title="Performance mode with setlists">Live</button>
   <button id="learn" title="Assign controller knobs to sliders" style="display:none">Learn</button>
+  <button id="dawPlay" aria-label="Play or stop the Sketchpad" style="display:none">Play</button>
   <button id="dawBtn" title="Open the MIDI Sketchpad">DAW</button>
   <button id="menu" aria-label="Library and settings">☰</button>
 </div>
@@ -422,10 +423,13 @@ function waitFor(match, ms) {
 }
 const isZoom = (d, a, b) => d[0] === 0xF0 && d[1] === 0x52 && d[3] === devId && d[4] === a && (b === undefined || d[5] === b);
 
+// Opened from the Sketchpad, this page runs in a frame there and shares its MIDI ports, so that playback goes on
+const host = (() => { try { return parent !== window && parent.pedalHost || null; } catch (e) { return null; } })();
+const requestMidi = () => host ? host.access() : navigator.requestMIDIAccess({ sysex: true });
 function connect() {
   trace("connect");
-  if (!navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the MIDIWeb Browser app.", true); $("connect").style.display = "inline-block"; return; }
-  navigator.requestMIDIAccess({ sysex: true }).then(m => {
+  if (!host && !navigator.requestMIDIAccess) { status("This browser has no Web MIDI. On iPad, use the MIDIWeb Browser app.", true); $("connect").style.display = "inline-block"; return; }
+  requestMidi().then(m => {
     midi = m; pickPorts();
     m.onstatechange = () => { if (!out || !inp || out.state !== "connected") pickPorts(); else pickCtl(); };
   }, e => { status("MIDI access denied: " + e, true); $("connect").style.display = "inline-block"; });
@@ -1777,7 +1781,11 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 // leave no effects switched off by bypass or solo behind, the other page does not know about them
-$("dawBtn").onclick = () => { if (bypassed) $("bypass").onclick(); else if (solo) endSolo(); location.href = "sketchpad/"; };
+$("dawBtn").onclick = () => { if (bypassed) $("bypass").onclick(); else if (solo) endSolo(); if (host) host.close(); else location.href = "sketchpad/"; };
+if (host) {
+  const b = $("dawPlay"), show = () => { const on = host.playing(); if (b.on !== on) { b.on = on; b.textContent = on ? "Stop" : "Play"; b.className = on ? "on" : ""; } };
+  b.style.display = ""; b.onclick = () => host.play(); show(); setInterval(show, 200);
+}
 window.addEventListener("pagehide", () => trace("pagehide"));
 window.addEventListener("error", e => trace("error: " + e.message));
 $("shareNote").textContent = navigator.share ? "" : "Note: this browser has no share sheet, so saving files may not work. Copy as text instead.";
