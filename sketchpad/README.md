@@ -77,31 +77,41 @@ Tap **Audio** on a track, then “Record this track”. The app recalls the pres
 **Mixer** at the bottom shows one vertical fader per track. It sets the volume of every track that is not played by the MiniFreak, also during playback. Recordings go from −30 to +18 dB (peaks are rounded off softly), guide sounds up to +3.5 dB. Double tap a fader for 0 dB. **M** and **S** below each fader are the same mute and solo as in the track list. “Use audio” lets you hear the recording of the selected track as well.
 
 ## Loops view
-**Loops** at the bottom opens a second view of the same project, in which every track has its own loop length, for example bass 1 bar, chords 4 bars, lead 3 bars. All loops start together and each repeats on its own. The sketch view, its loop and its recordings stay as they are; the notes are shared.
-- **Length:** drag the white grip, or tap − and +, in whole bars. A longer loop shows the notes that follow in the track, if there are any.
+**Loops** at the bottom opens a second view of the same project, in which every track has its own loop length, for example bass 1 bar, chords 4 bars, lead 3 bars. A new track repeats its loop from bar 1 without end. To arrange, move and shorten these blocks, see below. The sketch view, its loop and its recordings stay as they are; the notes are shared.
+- **Loop length:** tap − and +, in whole bars. A longer loop shows the notes that follow in the track, if there are any.
 - **Time line:** the menu at the bottom sets how many bars are shown. Swipe a track sideways to see later bars. During playback the page turns by itself. Tap the bar numbers to start from there.
-- **Edit**, or a tap on the first pass, opens the track in the piano roll with all tools. The loop slider and the “Bars” button there set only this track's loop, also its start and in beats. “‹ Loops” goes back.
+- **Edit** opens the track in the piano roll with all tools. The loop slider and the “Bars” button there set only this track's loop, also its start and in beats. “‹ Loops” goes back.
 - **●** in the overview opens the selected track and records into its loop.
 - **Make audio** records exactly this loop from the MiniFreak and the pedal. The tail rings on into the next pass. The notes stay, so you can change them and tap **Renew audio** (orange) afterwards. “Make all audio” does it for every track that needs it.
 - In the overview, loops with audio play their audio and are drawn as a waveform. The selected track plays on the MiniFreak while it has no audio, and always while it is open for editing. All others use the guide sound.
 - If you change the length, start or tempo, the audio no longer fits and the notes play instead. Changing it back makes the audio usable again.
 - “‹ Sketch” returns to the sketch view. The app reopens in the view you used last.
 
+### Arrange with blocks
+A track is a row of blocks on the time line. A dashed line shows where the loop in a block starts again. Gaps are pauses.
+- **Move:** hold a block until it lights up, then drag it. It snaps to beats, not to its loop length, and does not cover other blocks. At the edge the view scrolls on.
+- **White grip:** sets how long the block plays. Longer than its loop, and the loop repeats. As long as its loop, and it plays once. A block without end has its grip at the right edge of the view.
+- **Tap a block** for the rest: edit it, or add something behind it: the same again, a new version (a copy to change) or an empty version. With a block without end, “behind” means behind the repetition you tapped. The new block then repeats without end.
+- If there is no room behind a block, the following ones move back as far as needed. Moving or shortening a block never changes the others.
+- **Tap a gap** to place a version there.
+- **Repeat without end** is offered for the last block of a track. **Delete block** leaves a gap; the version is kept and can be placed again.
+- Playback goes on after the last block until you stop it.
+
 ### Versions of a loop
-Tap any repetition in the overview to change the loop from that point on, for example A A A B B A.
-- **New version from here** makes a copy and opens it in the piano roll. It repeats from there on.
-- **Empty version from here** is for playing something new: record with ● or use Capture. The loop length stays. With Capture, “Earlier” then moves the start back; what does not fit into the loop lies behind its end.
-- **Switch from here on to** returns to an earlier version, such as A. Tap the repetition where it should come back.
-- **Remove this change** lets the version before it play on. **Delete version** removes a version everywhere.
+A track can have versions A, B, … of its loop, each with its own notes, length and audio. They share the sound.
+- The same version can be used in several blocks. Changing its notes changes all of them. To change only one, use **New version**.
+- **Play here instead** exchanges the version of a block. **Delete version … everywhere** removes it with all its blocks.
+- For an empty version, record with ● or use Capture, which also sets its length. Set the length later with the loop slider or the “Bars” button in the piano roll. A block that plays once follows its new length until the next block begins.
 - With more than one version, the piano roll shows A, B, … at the bottom. There, the open version repeats all the time, so that you can work on it.
-- All versions of a track share its length, start and sound. Each has its own audio, “Make audio” records all that are used.
+- “Make audio” records all versions that are used. If a block ends in the middle of its loop, its audio is faded out there.
 - The sketch view only knows version A.
+- Projects from before version 31 are taken over with the same order of versions.
 
 ## Projects and export
 Tap the project name.
 - **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
-- From the Loops view, the DAWproject contains every track as a looped clip of its own length, with the audio cut to exactly one pass and its tail laid over the beginning. The MIDI file contains the repetitions written out. Every version change starts a new clip. Both run until all versions were heard and all loops start together again, usually at most 64 bars.
+- From the Loops view, the DAWproject contains every block as a clip at its place, looped at the length of its version. Audio of repeated blocks is cut to exactly one pass, with its tail laid over the beginning; in a block that plays once, the tail rings on behind it. The MIDI file contains the repetitions written out. Both end with the last block. With blocks without end they run until all of these loops start together again, usually at most 64 bars.
 - **Project file**: backup, without audio. The recordings can be made again from the notes.
 
 Projects and recordings are kept only in the browser on this device. They are lost if the browser app is deleted or its data is cleared.
@@ -112,4 +122,4 @@ Projects and recordings are kept only in the browser on this device. They are lo
 - Undo and redo work until you reload or leave the page.
 
 ## Tested so far
-Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet. The audio functions of the Loops view and Capture have only been tested with simulated devices.
+Recording, playback, clock sync, input delay measurement and reloading were used on an iPad with MIDIWeb Browser, a MiniFreak, an MS-70CDR+ and an AMS-44. The DAWproject file matches the official schema, but importing it into Bitwig has not been tested yet. The blocks and audio functions of the Loops view and Capture have only been tested with simulated devices.
