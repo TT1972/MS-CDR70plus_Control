@@ -71,9 +71,9 @@
   .plist > div { display:flex; gap:8px; margin-bottom:8px; }
   .plist .open1 { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-  #ovMix .fld { width:0; min-width:100%; } #ovMix .sheet { width:fit-content; min-width:min(460px,100%); max-width:100%; }
+  #ovMix .fld { width:0; min-width:100%; } #ovMix .sheet { width:min(100%, max(460px, var(--n) * 102px + 24px)); }
   #mxl { display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; }
-  .mx { flex:0 0 92px; display:flex; flex-direction:column; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--line); border-top:4px solid var(--c); border-radius:10px; padding:8px 6px; text-align:center; }
+  .mx { flex:none; width:92px; display:flex; flex-direction:column; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--line); border-top:4px solid var(--c); border-radius:10px; padding:8px 6px; text-align:center; }
   .mx b { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; } .mx small { color:var(--dim); min-height:16px; line-height:16px; } .mx button { font-size:13px; padding:0; width:100%; } .mx .ms { display:flex; gap:6px; width:100%; } .mx .ms button { flex:1; min-width:0; font-size:15px; } .mx .ms .m.on { background:var(--warn); border-color:var(--warn); color:#1a1206; }
   .fd { position:relative; width:64px; height:clamp(150px,38vh,320px); touch-action:none; cursor:ns-resize; } .fd.off { opacity:.35; pointer-events:none; }
   .fd::before { content:""; position:absolute; left:29px; top:16px; bottom:16px; width:6px; border-radius:3px; background:var(--line); }
@@ -152,7 +152,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v29</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v30</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -1368,7 +1368,7 @@ function fader(t, label, off) {
   return f;
 }
 function mixer() {
-  const box = $("mxl"); box.textContent = "";
+  const box = $("mxl"); box.textContent = ""; $("ovMix").style.setProperty("--n", S.tracks.length);      // Safari does not size the sheet to a scrolling row by itself
   S.tracks.forEach((t, i) => {
     const el = (g, x) => { const e = document.createElement(g); if (x !== undefined) e.textContent = x; return e; }, d = el("div"), l = el("span"), on = live(t, i); d.className = "mx"; d.style.setProperty("--c", t.color);
     d.append(el("b", t.name), el("small", on ? "MiniFreak" : playsTake(t) ? "audio" : partOf(t).length ? "guide" : "empty"), fader(t, l, on), l);
