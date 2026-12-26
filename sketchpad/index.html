@@ -154,7 +154,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v35</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v36</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -914,7 +914,12 @@ function capPut() {
     for (const { x, r } of b.notes) t.notes.push({ t: Math.max(0, r960(Math.max(a, a + off + r))), d: Math.max(MIN, r960(((x.end ?? now) - x.t) * (x.at === null ? S.bpm : x.bpm) / 60000)), p: x.p, v: x.v });
     for (const { x, r } of b.ctl) t.ctl.push({ t: r960(Math.max(a, a + off + r)), s: x.s, a: x.a, b: x.b }); off += b.len;
   }
-  c.len = off - (c.tail ? c.blocks[0].len : 0); S.bars = Math.max(c.bars, Math.ceil((a + off) / S.sig - 1e-6));
+  c.len = off - (c.tail ? c.blocks[0].len : 0);
+  // Long last notes: after free playing the loop grows by whole bars until they fit. In time with a running loop, and for a short overlap, they end with the loop.
+  const free = c.song || c.blocks[0].notes[0].x.at === null, over1 = Math.max(...t.notes.map(n => n.t + n.d)) - a - c.len;
+  if (free && !c.tail && over1 > .5) c.len = Math.min(256 * S.sig - a, Math.ceil((c.len + over1 - .5) / S.sig) * S.sig);
+  if (free || cfg.loops) for (const n of t.notes) if (n.t < a + c.len) n.d = Math.max(MIN, Math.min(n.d, r960(a + c.len - n.t)));
+  S.bars = Math.max(c.bars, Math.ceil((a + Math.max(off, c.len)) / S.sig - 1e-6));
   if (cfg.loops) t.lp = [c.song ? a : c.a, (c.song ? a : c.a) + c.len]; else if (S.loop && !c.song) S.le = Math.max(c.le, a + c.len);
   sel.clear(); inLoop(); changed(); draw();
   $("capt1").textContent = `${t.notes.length} of ${c.blocks.reduce((q, b) => q + b.notes.length, 0)} notes, ${barsText(c.len)}`; $("capbar").hidden = false;
