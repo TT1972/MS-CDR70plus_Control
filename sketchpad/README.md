@@ -42,6 +42,7 @@ The app remembers the last 1000 notes played without recording, with their contr
 - A strip then shows how much was inserted. **◀ Earlier** adds what came before, up to everything remembered, **Less** takes it away again. **Keep** finishes, **Discard** removes it. Editing the notes also keeps them.
 - **While a loop plays**, one pass of it is inserted, in time with the loop. In the Loops view, the longest loop of the other tracks counts. Without a loop, notes land where you played them.
 - **While stopped**, the last phrase is inserted from bar 1, at most 8 bars. A pause of 2 seconds separates phrases. Its beats fit the grid only if you played at the tempo set in the app, so let the click run if you want a tight grid.
+- **Long last notes:** after free playing, the loop is made longer by whole bars until they fit. An overlap of up to half a beat is cut instead. In time with a running loop, its length stays and the notes end with it.
 - The memory is emptied when you reload or leave the page.
 
 ### Tempo sync with the MiniFreak
