@@ -92,6 +92,7 @@ A track is a row of blocks on the time line. A dashed line shows where the loop 
 - **Move:** hold a block until it lights up, then drag it. It snaps to beats, not to its loop length, and does not cover other blocks. At the edge the view scrolls on.
 - **White grip:** sets how long the block plays. Longer than its loop, and the loop repeats. As long as its loop, and it plays once. A block without end has its grip at the right edge of the view.
 - **Tap a block** for the rest: edit it, or add something behind it: the same again, a new version (a copy to change) or an empty version. With a block without end, “behind” means behind the repetition you tapped. The new block then repeats without end.
+- **Fade in** and **Fade out** are set in the same menu, in quarter beats, and drawn as a line in the block. They apply to audio and the guide sound, not to notes that play live on the MiniFreak. A block without end has no fade out.
 - If there is no room behind a block, the following ones move back as far as needed. Moving or shortening a block never changes the others.
 - **Tap a gap** to place a version there.
 - **Repeat without end** is offered for the last block of a track. **Delete block** leaves a gap; the version is kept and can be placed again.
@@ -111,7 +112,7 @@ A track can have versions A, B, … of its loop, each with its own notes, length
 Tap the project name.
 - **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
-- From the Loops view, the DAWproject contains every block as a clip at its place, looped at the length of its version. Audio of repeated blocks is cut to exactly one pass, with its tail laid over the beginning; in a block that plays once, the tail rings on behind it. The MIDI file contains the repetitions written out. Both end with the last block. With blocks without end they run until all of these loops start together again, usually at most 64 bars.
+- From the Loops view, the DAWproject contains every block as a clip at its place, looped at the length of its version. Audio of repeated blocks is cut to exactly one pass, with its tail laid over the beginning; in a block that plays once, the tail rings on behind it. The MIDI file contains the repetitions written out. A block with fades is exported as one piece of audio with clip fades that can be changed. The note clips and the MIDI file have no fades. Both files end with the last block. With blocks without end they run until all of these loops start together again, usually at most 64 bars.
 - **Project file**: backup, without audio. The recordings can be made again from the notes.
 
 Projects and recordings are kept only in the browser on this device. They are lost if the browser app is deleted or its data is cleared.
