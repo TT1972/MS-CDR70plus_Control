@@ -153,7 +153,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v32</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v33</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -234,8 +234,8 @@
   <p id="vnow" style="margin:0 0 12px"></p>
   <div id="vblk"><div class="fld"><button class="go" id="vedit"></button></div>
     <div class="fld"><span class="lb">Add behind it</span><div class="r"><button id="vcopy">Same again</button><button id="vnew">New version</button><button id="vempty">Empty version</button></div><p id="vhint"></p></div>
-    <div class="fld"><label class="lb" for="fi">Fade in: <span id="fiv"></span></label><div class="r"><button data-fi="-0.25" aria-label="Shorter fade in">−</button><input type="range" id="fi" min="0" step="0.25"><button data-fi="0.25" aria-label="Longer fade in">+</button></div>
-    <div id="fow" style="margin-top:10px"><label class="lb" for="fo">Fade out: <span id="fov"></span></label><div class="r"><button data-fo="-0.25" aria-label="Shorter fade out">−</button><input type="range" id="fo" min="0" step="0.25"><button data-fo="0.25" aria-label="Longer fade out">+</button></div></div>
+    <div class="fld"><label class="lb" for="fi">Fade in: <span id="fiv"></span></label><div class="r"><button data-fi="-0.125" aria-label="Shorter fade in">−</button><input type="range" id="fi" min="0" step="1"><button data-fi="0.125" aria-label="Longer fade in">+</button></div>
+    <div id="fow" style="margin-top:10px"><label class="lb" for="fo">Fade out: <span id="fov"></span></label><div class="r"><button data-fo="-0.125" aria-label="Shorter fade out">−</button><input type="range" id="fo" min="0" step="1"><button data-fo="0.125" aria-label="Longer fade out">+</button></div></div>
     <p>For audio and the guide sound. Notes that play live on the MiniFreak are not faded.</p></div></div>
   <div class="fld" id="vgap"><span class="lb">Place here</span><div class="r"><span class="r" id="vput"></span><button id="vput0">Empty version</button></div><p>It plays once. Drag its white grip to repeat it.</p></div>
   <div class="fld" id="vswf"><span class="lb">Play here instead</span><div class="r" id="vsw"></div></div>
@@ -1284,12 +1284,13 @@ function blockSheet(i, x, s) {
   $("vdel").hidden = !v; $("vdel").textContent = `Delete version ${L} everywhere`; $("vdel").onclick = () => blGo(() => { t.vs.splice(v, 1); t.bl = t.bl.filter(y => y.v !== v); t.bl.forEach(y => { if (y.v > v) y.v--; }); });
   openO("ovVer");
 }
-// Fade in and out of a block, in steps of a quarter beat
+// Fade in and out of a block. Every stop has the same width on the slider: fine ones for short fades, bars for long ones. − and + go by 1/8 beat.
+function fadeStops(size) { const l = []; for (let v = 0; v < size; v += v < 2 ? 1 / 8 : v < 4 ? 1 / 4 : v < 16 ? 1 : v < 64 ? S.sig : 2 * S.sig) l.push(v); l.push(size); return l; }
 function fadeUI(i, b) {
   let did = false; const t = S.tracks[i], size = () => { const x = runs(t).find(x => x.b === b); return Math.min(x.z - x.a, 256); }, endless = runs(t).find(x => x.b === b).z === Infinity;
-  const show = () => { for (const k of ["fi", "fo"]) { const v = Math.min(b[k] || 0, size()); $(k).max = size(); $(k).value = v; $(k + "v").textContent = v ? `${+v.toFixed(2)} ${v === 1 ? "beat" : "beats"} (${(v * 60 / S.bpm).toFixed(2)} s)` : "off"; } };
-  const set = (k, v) => { const o = k === "fi" ? "fo" : "fi"; v = clamp(Math.round(v * 4) / 4, 0, size()); if (v === (b[k] || 0)) return; if (!did) { did = true; snap(); } if (v) b[k] = v; else delete b[k]; if (!endless && (b[o] || 0) > size() - v) { if (size() - v) b[o] = size() - v; else delete b[o]; } show(); laneRefs.forEach(r => r.show()); changed(); };
-  for (const k of ["fi", "fo"]) { $(k).oninput = () => set(k, +$(k).value); $(k).onchange = () => resync(); document.querySelectorAll(`[data-${k}]`).forEach(e => e.onclick = () => { set(k, (b[k] || 0) + +e.dataset[k]); resync(); }); }
+  const show = () => { for (const k of ["fi", "fo"]) { const v = Math.min(b[k] || 0, size()); const l = fadeStops(size()); $(k).max = l.length - 1; $(k).value = l.reduce((q, x, i) => Math.abs(x - v) < Math.abs(l[q] - v) ? i : q, 0); $(k).setAttribute("aria-valuetext", v + " beats"); $(k + "v").textContent = v ? `${+v.toFixed(3)} ${v === 1 ? "beat" : "beats"} (${(v * 60 / S.bpm).toFixed(2)} s)` : "off"; } };
+  const set = (k, v) => { const o = k === "fi" ? "fo" : "fi"; v = clamp(Math.round(v * 8) / 8, 0, size()); if (v === (b[k] || 0)) return; if (!did) { did = true; snap(); } if (v) b[k] = v; else delete b[k]; if (!endless && (b[o] || 0) > size() - v) { if (size() - v) b[o] = size() - v; else delete b[o]; } show(); laneRefs.forEach(r => r.show()); changed(); };
+  for (const k of ["fi", "fo"]) { $(k).oninput = () => set(k, fadeStops(size())[+$(k).value]); $(k).onchange = () => resync(); document.querySelectorAll(`[data-${k}]`).forEach(e => e.onclick = () => { set(k, (b[k] || 0) + +e.dataset[k]); resync(); }); }
   $("fow").hidden = endless; show();
 }
 function gapSheet(i, b) {
