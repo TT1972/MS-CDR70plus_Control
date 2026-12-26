@@ -93,7 +93,7 @@
   .lane { flex:1; display:flex; flex-direction:column; gap:6px; } .lhd { display:flex; gap:6px; align-items:center; } .lhd button { padding:0 14px; } .lhd .len { min-width:76px; text-align:center; font-weight:600; } .lhd .sp { flex:1; }
   .lhd .old { background:var(--warn); border-color:var(--warn); color:#1a1206; }
   .lbx { position:relative; height:76px; background:var(--card); border-radius:10px; overflow:hidden; } .lbx canvas { width:100%; height:100%; display:block; }
-  .lbx .gr { position:absolute; top:0; bottom:0; width:40px; margin-left:-26px; touch-action:none; cursor:ew-resize; } .lbx .gr::after { content:""; position:absolute; left:14px; top:14px; bottom:14px; width:8px; border-radius:4px; background:#fff; }
+  .lbx .gr { position:absolute; top:0; bottom:0; touch-action:none; cursor:ew-resize; } .lbx .gr::after { content:""; position:absolute; right:5px; top:22px; bottom:22px; width:min(6px,60%); border-radius:3px; background:#fff; }
   .lrul { display:flex; flex:none; gap:8px; align-items:center; } .lrul > span { width:236px; font-size:13px; color:var(--dim); } .lrul .lbx { flex:1; height:30px; border-radius:6px; } .lbx canvas { touch-action:pan-y; }
   #vers { display:none; gap:4px; align-items:center; font-size:14px; color:var(--dim); } #vers button { width:40px; padding:0; }
   .lbx .ph { position:absolute; top:0; bottom:0; left:0; width:2px; background:#fff; display:none; pointer-events:none; }
@@ -152,7 +152,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v30</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v31</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -208,7 +208,7 @@
 <div class="overlay" id="ovProj"><div class="sheet">
   <div class="shead"><h2>Projects</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="pname">Name of this project</label><input type="text" id="pname" maxlength="60" autocomplete="off"></div>
-  <div class="fld"><span class="lb">Export for Bitwig</span><div class="r"><button class="go" id="exDaw">DAWproject</button><button id="exMid">MIDI file</button></div><p>In Bitwig, open the .dawproject file directly. The preset and patch of each track are in its clip name.</p><p id="exlp">In the Loops view, every track is exported as a looped clip of its own length.</p><label class="chk"><input type="checkbox" id="exAud"> Include the audio recordings as extra tracks</label></div>
+  <div class="fld"><span class="lb">Export for Bitwig</span><div class="r"><button class="go" id="exDaw">DAWproject</button><button id="exMid">MIDI file</button></div><p>In Bitwig, open the .dawproject file directly. The preset and patch of each track are in its clip name.</p><p id="exlp">In the Loops view, every block becomes a clip at its place, with its own loop length.</p><label class="chk"><input type="checkbox" id="exAud"> Include the audio recordings as extra tracks</label></div>
   <div class="fld"><span class="lb">Backup</span><div class="r"><button id="exJson">Save project file</button><button id="imJson">Open project file</button><input type="file" id="file" accept=".json,application/json" hidden></div><p>Projects are kept in this browser only. Save a file for anything you want to keep. The file contains no audio, you can record that again from the notes.</p></div>
   <div class="fld"><span class="lb">On this device</span><div class="plist" id="plist"></div><button id="pnew">New project</button></div>
 </div></div>
@@ -230,9 +230,12 @@
 
 <div class="overlay" id="ovVer"><div class="sheet">
   <div class="shead"><h2 id="vh"></h2><button data-close>Done</button></div>
-  <div class="fld"><p id="vnow" style="margin-top:0"></p><div class="r" style="margin-top:10px"><button class="go" id="vnew">New version from here</button><button id="vempty">Empty version from here</button><button id="vedit"></button></div><p>A new version starts as a copy, an empty one is for playing something new. It repeats from here on, until the next change.</p></div>
-  <div class="fld" id="vswf"><span class="lb">Switch from here on to</span><div class="r" id="vsw"></div></div>
-  <div class="fld"><div class="r"><button id="vundo">Remove this change</button><button id="vdel" class="danger"></button></div></div>
+  <p id="vnow" style="margin:0 0 12px"></p>
+  <div id="vblk"><div class="fld"><button class="go" id="vedit"></button></div>
+    <div class="fld"><span class="lb">Add behind it</span><div class="r"><button id="vcopy">Same again</button><button id="vnew">New version</button><button id="vempty">Empty version</button></div><p id="vhint"></p></div></div>
+  <div class="fld" id="vgap"><span class="lb">Place here</span><div class="r"><span class="r" id="vput"></span><button id="vput0">Empty version</button></div><p>It plays once. Drag its white grip to repeat it.</p></div>
+  <div class="fld" id="vswf"><span class="lb">Play here instead</span><div class="r" id="vsw"></div></div>
+  <div class="fld"><div class="r"><button id="vend">Repeat without end</button><button id="vrem" class="danger">Delete block</button><button id="vdel" class="danger"></button></div></div>
 </div></div>
 
 <div class="overlay" id="ovAsk" style="z-index:20"><div class="sheet" style="width:min(400px,100%)">
@@ -262,15 +265,15 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return 
 const cfg = Object.assign({ out: "", inp: "", ch: 0, recq: 0, count: true, recall: true, clock: false, direct: false, stopBar: false, vClick: .6, vGuide: .5, lat: null, grid: 5, strength: 1, click: true, last: "", inLat: 64, inDev: "", loops: false }, lsGet("sketch.settings.v1", {}));
 const saveCfg = () => lsSet("sketch.settings.v1", cfg);
 let S, sel = new Set(), past = [], future = [], saveT, dirty = false;
-const newTrack = (n, i) => ({ id: uid(), name: n, color: COLORS[i % COLORS.length], notes: [], ctl: [], mf: null, zm: null, keep: false, mute: false, solo: false, guide: "keys", vol: 1, audio: null, useAudio: false, lp: null, la: null, vs: [null], av: 0, seq: [] });   // from lp on only for the Loops view, see there
+const newTrack = (n, i) => ({ id: uid(), name: n, color: COLORS[i % COLORS.length], notes: [], ctl: [], mf: null, zm: null, keep: false, mute: false, solo: false, guide: "keys", vol: 1, audio: null, useAudio: false, lp: null, la: null, vs: [null], av: 0, bl: [{ a: 0, d: null, v: 0 }] });   // from lp on only for the Loops view, see there
 const newProject = name => ({ v: 1, id: uid(), name, bpm: 120, sig: 4, bars: 8, loop: true, ls: 0, le: 16, cur: 0, tracks: [newTrack("Track 1", 0)] });
 const songLen = () => S.bars * S.sig;
 const cur = () => S.tracks[S.cur];
 const gridVal = () => { const g = GRIDS[cfg.grid][1]; return g === "bar" ? S.sig : g; };
 const clean = () => JSON.stringify(S, (k, v) => k[0] === "_" ? undefined : v);
-/* The Loops view (cfg.loops): every track repeats its own loop, all start together. The song position then counts on without end.
+/* The Loops view (cfg.loops): every track plays its own loops, in blocks along one time line. A new track is one block that repeats without end. The song position then counts on without end.
    Over is its overview, led means one track is open in the piano roll. */
-let led = false, ledV = 0, ledK = 0, lx = 0;       // open version and the pass it was opened at; lx: first beat shown in the overview
+let led = false, ledV = 0, ledG = 0, lx = 0;       // open version and the song position its loop was opened at; lx: first beat shown in the overview
 const over = () => cfg.loops && !led;
 const lm = () => cfg.loops && !E.print;             // recording a loop as audio plays it once, like a song
 function lpOf(t) {
@@ -278,24 +281,41 @@ function lpOf(t) {
     t.lp = inside ? [a, z] : [Math.floor(Math.min(...n.map(x => x.t)) / S.sig) * S.sig, Math.min(songLen(), Math.ceil(Math.max(...n.map(x => x.t + x.d)) / S.sig - 1e-6) * S.sig)]; }
   return t.lp;
 }
-/* Versions: a track has one or more versions A, B, … of its loop, each with notes, ctl and la (its audio). They share the loop [start, end] in lp.
+/* Versions: a track has one or more versions A, B, … of its loop, each with notes, ctl, la (its audio) and lp (its loop [start, end]).
    One of them is active: its content is in the track itself, and vs holds null in its place. That is always A, except for the version open in the piano roll,
-   so everything outside the Loops view only knows A. seq lists the changes as [pass, version]; before the first one, A plays. */
+   so everything outside the Loops view only knows A. */
 const letter = v => String.fromCharCode(65 + v);
-function activate(t, v) { if (v === t.av || !(v < t.vs.length)) return; t.vs[t.av] = { notes: t.notes, ctl: t.ctl, la: t.la }; Object.assign(t, t.vs[v]); t.vs[v] = null; t.av = v; }
+const content = t => ({ notes: t.notes, ctl: t.ctl, la: t.la, lp: lpOf(t) });
+function activate(t, v) { if (v === t.av || !(v < t.vs.length)) return; t.vs[t.av] = content(t); Object.assign(t, t.vs[v]); t.vs[v] = null; t.av = v; }
 function settle() { S.tracks.forEach((t, i) => { if (led && i === S.cur) { if (ledV >= t.vs.length) ledV = 0; activate(t, ledV); } else activate(t, 0); }); }
-const ver = (t, v) => v === t.av ? t : { ...t, ...t.vs[v], lp: lpOf(t) };           // a track as it is in version v, to read from
+const ver = (t, v) => v === t.av ? t : { ...t, ...t.vs[v] };           // a track as it is in version v, to read from
 const parts = t => [t, ...t.vs.filter(Boolean)];
-const seqAt = (t, k) => { let v = 0; for (const x of t.seq) if (x[0] <= k) v = x[1]; return v; };
-const verAt = (t, k) => led && t === cur() ? t.av : seqAt(t, k);                    // an open version repeats while you work on it
-function tidySeq(t) { let v = 0; t.seq = t.seq.sort((a, b) => a[0] - b[0]).filter(x => { const y = x[1] !== v; v = x[1]; return y; }); }
-function setFrom(t, k, v) { t.seq = t.seq.filter(x => x[0] !== k); t.seq.push([k, v]); tidySeq(t); }
-const usedV = t => t.vs.map((_, v) => v).filter(v => (v === seqAt(t, 0) || t.seq.some(x => x[1] === v)) && partOf(ver(t, v)).length);
+const sizeOf = (t, v) => { const [a, z] = lpOf(ver(t, v)); return z - a; };
+/* Blocks: bl says where the versions play. a: start in beats, d: how long, 0 for exactly one pass of the loop, null for without end. v: version.
+   The next block always ends the one before. runs() gives them as they play, with the end z and the loop [A, A + n]. */
+function runs(t) {
+  return t.bl.map((b, i) => { const [A, Z] = lpOf(ver(t, b.v)), n = Z - A, nx = t.bl[i + 1]; return { b, i, a: b.a, z: Math.min(b.d === null ? Infinity : b.a + (b.d || n), nx ? nx.a : Infinity), v: b.v, A, n }; });
+}
+const sortBl = t => t.bl.sort((x, y) => x.a - y.a);
+const setD = (t, b, d) => { b.d = d === sizeOf(t, b.v) ? 0 : d; };
+// The place nearest to want where a block of this length does not touch the others
+function freeAt(t, b, len, want) {
+  const o = runs(t).filter(x => x.b !== b); let best = null, a = 0;
+  for (let i = 0; i <= o.length; i++) { const z = i < o.length ? o[i].a : Infinity, hi = z === Infinity ? Infinity : z - len; if (hi >= a) { const p = clamp(want, a, hi); if (best === null || Math.abs(p - want) < Math.abs(best - want)) best = p; } if (i < o.length) a = o[i].z; }
+  return best;
+}
+// Puts a block at a position. Blocks that are in the way move back, as far as needed.
+function insertBl(t, b) {
+  const len = new Map(runs(t).map(x => [x.b, x.z - x.a])); let end = b.a + (b.d === null ? Infinity : b.d || sizeOf(t, b.v)), moved = false;
+  for (const x of t.bl) if (x.a >= b.a) { if (x.a < end) { x.a = end; moved = true; } end = x.a + len.get(x); }
+  t.bl.push(b); sortBl(t); return moved;
+}
+const usedV = t => t.vs.map((_, v) => v).filter(v => t.bl.some(b => b.v === v) && partOf(ver(t, v)).length);
 const needs = t => usedV(t).filter(v => takeState(ver(t, v)) !== "ok");
 const inLp = (t, x) => { const [a, z] = lpOf(t); return x.t >= a && x.t < z; };
 const partOf = t => cfg.loops ? t.notes.filter(n => inLp(t, n)) : t.notes;        // the notes that play in this view
 const au = t => cfg.loops ? t.la : t.audio;
-function toLocal(g, t) { const [a, z] = lpOf(t || cur()); return g < 0 ? a + g : a + g % (z - a); }
+function toLocal(g) { const [a, z] = lpOf(cur()), n = z - a, x = g - (led ? ledG : 0); return g < 0 ? a + g : a + (x % n + n) % n; }
 // The loop that the slider and the loop sheet work on
 const R = {
   get on() { return cfg.loops || S.loop; }, set on(v) { if (!cfg.loops) S.loop = v; },
@@ -328,12 +348,15 @@ function sanitize(p) {
   const len = q.bars * q.sig; q.ls = num(p.ls, 0, 0, len - 1); q.le = num(p.le, len, q.ls + 1, len);
   const notesIn = l => (Array.isArray(l) ? l : []).filter(n => n && [n.t, n.d, n.p, n.v].every(Number.isFinite) && n.t >= 0 && n.t < len).map(n => ({ t: n.t, d: Math.max(MIN, n.d), p: Math.round(clamp(n.p, 0, 127)), v: Math.round(clamp(n.v, 1, 127)) }));
   const ctlIn = l => (Array.isArray(l) ? l : []).filter(c => c && [0xB0, 0xD0, 0xE0].includes(c.s) && [c.t, c.a, c.b].every(Number.isFinite)).map(c => ({ t: c.t, s: c.s, a: c.a & 127, b: c.b & 127 }));
-  const part = c => ({ notes: notesIn(c && c.notes), ctl: ctlIn(c && c.ctl), la: take(c && c.la) });
+  const part = c => ({ notes: notesIn(c && c.notes), ctl: ctlIn(c && c.ctl), la: take(c && c.la), lp: loopIn(c && c.lp) });
+  const loopIn = l => Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 0 && l[0] < l[1] && l[1] <= len ? [l[0], l[1]] : null;
   const versions = t => { const l = Array.isArray(t.vs) && t.vs.length ? t.vs.slice(0, 26) : [null], av = l.indexOf(null), all = l.map((c, i) => part(i === Math.max(0, av) ? t : c)), [a, ...rest] = all;
-    return { ...a, vs: [null, ...rest], av: 0, seq: (Array.isArray(t.seq) ? t.seq : []).filter(x => Array.isArray(x) && Number.isInteger(x[0]) && x[0] >= 0 && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < all.length).map(x => [x[0], x[1]]).sort((x, y) => x[0] - y[0]) }; };
+    const own = loopIn(t.lp), sz = own || [Math.round(q.ls), Math.max(Math.round(q.ls) + 1, Math.round(q.le))]; a.lp = a.lp || own; rest.forEach(c => { c.lp = c.lp || sz; }); return { ...a, vs: [null, ...rest], av: 0, bl: Array.isArray(t.bl) ? blocks(t.bl, all.length) : fromSeq(t.seq, sz[1] - sz[0], all.length) }; };
+  const blocks = (l, n) => l.filter(b => b && Number.isInteger(b.a) && b.a >= 0 && b.a < 16384 && Number.isInteger(b.v) && b.v >= 0 && b.v < n).map(b => ({ a: b.a, d: Number.isInteger(b.d) && b.d >= 0 ? b.d : b.d === null ? null : 0, v: b.v })).sort((x, y) => x.a - y.a).filter((b, i, l) => !i || b.a > l[i - 1].a);
+  // Projects up to version 30: [pass, version] for every change, all versions with the same loop length
+  const fromSeq = (seq, n, count) => { const m = new Map([[0, 0]]); (Array.isArray(seq) ? seq : []).forEach(x => { if (Array.isArray(x) && Number.isInteger(x[0]) && x[0] >= 0 && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < count) m.set(x[0], x[1]); }); const l = [...m].sort((x, y) => x[0] - y[0]); return l.map(([k, v], i) => ({ a: k * n, d: i + 1 < l.length ? l[i + 1][0] - k === 1 ? 0 : (l[i + 1][0] - k) * n : null, v })); };
   q.tracks = p.tracks.map((t, i) => Object.assign(newTrack(String(t.name || "Track").slice(0, 40), i), {
     color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], mute: !!t.mute, solo: !!t.solo, keep: !!t.keep, vol: num(t.vol, 1, 0, 8), useAudio: !!t.useAudio, audio: take(t.audio), ...versions(t),
-    lp: Array.isArray(t.lp) && t.lp.length === 2 && t.lp.every(Number.isInteger) && t.lp[0] >= 0 && t.lp[0] < t.lp[1] && t.lp[1] <= len ? t.lp : null,
     guide: ["keys", "bass", "pluck", "pad"].includes(t.guide) ? t.guide : "keys",
     mf: Number.isInteger(t.mf) && t.mf >= 0 && t.mf < 512 ? t.mf : null,
     zm: t.zm && Number.isInteger(t.zm.slot) && t.zm.slot >= 0 && t.zm.slot < 16384 ? { slot: t.zm.slot, name: String(t.zm.name || "").slice(0, 20) } : null
@@ -343,7 +366,7 @@ function sanitize(p) {
 }
 function useProject(p) {
   if (S) { stop(); saveNow(); } capEnd();
-  S = p; takes.clear(); loadTakes(); sel.clear(); past = []; future = []; undoBtns(); E.start = 0; led = false; ledV = ledK = lx = 0; views(); dirty = true; saveNow(); fitView(); draw(); recall();
+  S = p; takes.clear(); loadTakes(); sel.clear(); past = []; future = []; undoBtns(); E.start = 0; led = false; ledV = ledG = lx = 0; views(); dirty = true; saveNow(); fitView(); draw(); recall();
 }
 
 /* ===== MIDI ===== */
@@ -555,16 +578,21 @@ function toggleRec() {
   if (E.rec) { endTake(performance.now()); E.rec = false; } else { snap(); E.rec = true; }
   top1(); need = true;
 }
-function locate(b) { E.start = cfg.loops ? ledK * (R.z - R.a) + (b >= R.a && b < R.z ? b - R.a : 0) : clamp(b, 0, songLen() - MIN); if (E.on && !E.rec) { stop(true); start(false); } else need = true; }
+function locate(b) { E.start = cfg.loops ? ledG + (b >= R.a && b < R.z ? b - R.a : 0) : clamp(b, 0, songLen() - MIN); if (E.on && !E.rec) { stop(true); start(false); } else need = true; }
 function retempo() { if (!E.on) return; const s = E.segs[E.segs.length - 1]; if (s.bpm === S.bpm) return; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: E.head, bpm: S.bpm, pass: s.pass }); }
 // Loops view: a loop has changed during playback. Audio that still fits plays on, the rest starts again at its new place.
 function resync() { if (!E.on || !lm()) return; const s = E.segs[E.segs.length - 1]; E.segs.push({ perf: s.perf + (E.head - s.song) * ms(s), song: E.head, bpm: S.bpm, pass: s.pass, keep: true }); if (E.segs.length > 12) E.segs.shift(); }
-// The passes of a track's loop between two song positions. o: song position minus position in the track, k: number of the pass
-function passes(t, from, to, end) {
-  const [a, z] = lpOf(t), n = z - a, out = [];
-  for (let k = Math.floor(from / n + 1e-9); k * n < to; k++) { const o = k * n - a; out.push({ o, lo: Math.max(a, from - o), hi: Math.min(z, to - o), end: Math.min(z, end - o), k, head: k * n >= from }); }
+// The passes of a track's loops between two song positions. o: song position minus position in the track, k: where the pass starts,
+// cut: where the block ends inside the pass, or null. The version open in the piano roll repeats all the time, unless arr asks for the arrangement.
+function passes(t, from, to, end, arr) {
+  const out = [], open = !arr && led && t === cur(), [A0, Z0] = open ? lpOf(t) : [0, 1];
+  for (const r of open ? [{ a: ledG, z: Infinity, v: t.av, A: A0, n: Z0 - A0 }] : runs(t)) {
+    if (r.a >= to || r.z <= from) continue; const Z = r.A + r.n; let k = Math.floor((from - r.a) / r.n + 1e-9); if (!open) k = Math.max(0, k);
+    for (; ; k++) { const s = r.a + k * r.n, o = s - r.A; if (s >= to || s >= r.z) break; out.push({ o, lo: Math.max(r.A, from - o), hi: Math.min(Z, to - o, r.z - o), end: Math.min(Z, r.z - o, end - o), k: s, head: s >= from, v: r.v, cut: r.z < s + r.n ? r.z : null }); }
+  }
   return out;
 }
+const passAt = (t, g) => passes(t, g, g + 1e-6, Infinity)[0];
 // MIDI clock runs all the time while the synth follows, so that it shows the tempo before playback starts.
 // Outside of playback and during the count-in it comes from here, during playback from schedule().
 let clkAt = 0;
@@ -605,11 +633,12 @@ function schedule(s, a, b, end, perf) {
   const secs = ms(s) / 1000, evs = [];
   S.tracks.forEach((tr, i) => {
     if (cfg.loops && E.print && i !== S.cur) return;
-    for (const q of lm() ? passes(tr, a, b, end) : [{ o: 0, lo: a, hi: b, end, k: s.pass }]) {
-      const v = lm() ? verAt(tr, q.k) : tr.av, t = ver(tr, v), mine = live(t, i), take = !mine && playsTake(t);
-      const at = q.lo + q.o; if (q.head && playsTake(t)) launch(t, (perf(at) - acOff - latency()) / 1000, 0, at, v);
+    for (const q of lm() ? passes(tr, a, b, end) : [{ o: 0, lo: a, hi: b, end, k: s.pass, v: tr.av }]) {
+      const v = q.v, t = ver(tr, v), mine = live(t, i), take = !mine && playsTake(t);
+      const at = q.lo + q.o; if (q.head && playsTake(t)) launch(t, (perf(at) - acOff - latency()) / 1000, 0, at, v, q.cut);
       if (!(audible(t) || mine && E.print) || take) continue;
       if (q.head && mine && at > E.start) evs.push([at, -1]);
+      if (mine && lm() && q.o + q.end > a && q.o + q.end <= b) evs.push([q.o + q.end, -1]);      // a pause may follow
       for (const n of t.notes) if (n.t >= q.lo && n.t < q.hi && n._skip !== q.k) {
         const d = Math.min(n.d, q.end - n.t);
         if (mine) evs.push([n.t + q.o, 1, n, d]); else guideAt(perf(n.t + q.o), n, d * secs, t.guide, Math.min(t.vol, 1.5));
@@ -673,20 +702,22 @@ function playTakes(s) {
   if (!ac || acOff === null) return;
   const ideal = (s.perf - acOff - latency()) / 1000, now = ac.currentTime + .004, cutAt = Math.max(now, ideal), spb = 60 / S.bpm, end = x => { x.f.gain.setTargetAtTime(0, cutAt, .004); try { x.src.stop(cutAt + .04); } catch (e) {} };
   if (cfg.loops) {
+    const same = (q, x) => !!q && q.k === x.g0 && q.v === x.v && q.cut === x.cut;
     // schedule() starts every pass. Here only what has to begin in the middle of one.
-    E.src = E.src.filter(x => { if (x.done) return false; const t = S.tracks.find(t => t.id === x.tid); if (s.keep && t && x.v < t.vs.length) { const c = ver(t, x.v); if (playsTake(c) && c.la.id === x.id && verAt(t, Math.round(x.g0 / (c.la.b - c.la.a))) === x.v) return true; } end(x); return false; });
-    if (!E.print) S.tracks.forEach(tr => { const [a, z] = lpOf(tr), n = z - a, k = Math.floor(s.song / n + 1e-9), g0 = k * n, v = verAt(tr, k), t = ver(tr, v); if (!playsTake(t)) return; if (g0 < s.song && !E.src.some(x => x.tid === t.id && x.g0 === g0)) launch(t, ideal, (s.song - g0) * spb, g0, v); });
+    E.src = E.src.filter(x => { if (x.done) return false; const t = S.tracks.find(t => t.id === x.tid); if (s.keep && t && x.v < t.vs.length) { const c = ver(t, x.v); if (playsTake(c) && c.la.id === x.id && same(passAt(t, x.g0), x)) return true; } end(x); return false; });
+    if (!E.print) S.tracks.forEach(tr => { const q = passAt(tr, s.song), t = q && ver(tr, q.v); if (q && q.k < s.song && playsTake(t) && !E.src.some(x => x.tid === t.id && same(q, x))) launch(t, ideal, (s.song - q.k) * spb, q.k, q.v, q.cut); });
     return;
   }
   E.src = E.src.filter(x => { if (x.done) return false; if (s.wrap !== undefined && x.b <= s.wrap + 1e-3 && !x.tail) { x.tail = true; return true; } if (x.tail && s.wrap !== undefined) return true; end(x); return false; });
   S.tracks.forEach(t => { if (playsTake(t)) launch(t, ideal + Math.max(0, t.audio.a - s.song) * spb, Math.max(0, s.song - t.audio.a) * spb); });
 }
-// Starts the take of a track at an audio time, off seconds into it
-function launch(t, at, off, g0, v) {
+// Starts the take of a track at an audio time, off seconds into it. If its block ends within the pass (cut), it is faded out there.
+function launch(t, at, off, g0, v, cut = null) {
+    const stopAt = cut === null ? Infinity : at - off + (cut - g0) * 60 / S.bpm;
     if (!ac || acOff === null) return; const a = au(t), buf = takes.get(a.id), i = S.tracks.findIndex(x => x.id === t.id), now = ac.currentTime + .004;
-    if (at < now) { off += now - at; at = now; } if (off >= buf.duration) return; E.src = E.src.filter(x => !x.done);
-    const src = ac.createBufferSource(), f = ac.createGain(), g = ac.createGain(), x = { src, f, g, tid: t.id, b: a.b, id: a.id, g0, v }; src.buffer = buf; src.onended = () => { x.done = true; g.disconnect(); };
-    g.gain.value = audible(t) && !live(t, i) ? t.vol : 0; f.gain.setValueAtTime(off > 0 ? 0 : 1, at); if (off > 0) f.gain.linearRampToValueAtTime(1, at + .004); src.connect(f).connect(g).connect(takeBus); src.start(at, off); E.src.push(x);
+    if (at < now) { off += now - at; at = now; } if (off >= buf.duration || at >= stopAt) return; E.src = E.src.filter(x => !x.done);
+    const src = ac.createBufferSource(), f = ac.createGain(), g = ac.createGain(), x = { src, f, g, tid: t.id, b: a.b, id: a.id, g0, v, cut }; src.buffer = buf; src.onended = () => { x.done = true; g.disconnect(); };
+    g.gain.value = audible(t) && !live(t, i) ? t.vol : 0; f.gain.setValueAtTime(off > 0 ? 0 : 1, at); if (off > 0) f.gain.linearRampToValueAtTime(1, at + .004); src.connect(f).connect(g).connect(takeBus); src.start(at, off); if (cut !== null) { f.gain.setTargetAtTime(0, stopAt, .008); src.stop(stopAt + .06); } E.src.push(x);
 }
 
 /* capture */
@@ -792,14 +823,14 @@ const held = new Set();
 function noteStart(p, v, t) {
   let b = posAt(t), pass = segAt(t).pass; const s = segAt(t);
   if (t < E.first) { if (b < E.start - .25) return; b = E.start; }              // a little early after the count-in
-  if (lm()) { const n = R.z - R.a; pass = Math.floor(b / n); b = toLocal(b); }
+  if (lm()) { pass = passAt(cur(), b).k; b = toLocal(b); }
   E.open.set(p, { b, v, t, pass, bpm: s.bpm, tr: cur() });
 }
 function noteEnd(p, t) {
   const o = E.open.get(p); if (!o) return; E.open.delete(p);
   const q = cfg.recq, looped = R.on && o.b < R.z && o.b >= R.a, end = looped ? R.z : songLen();
   let b = q ? Math.round(o.b / q) * q : o.b, skip = o.pass;
-  if (b >= end - 1e-6) { if (looped) { b = R.a; skip++; } else b = end - (q || MIN); }
+  if (b >= end - 1e-6) { if (looped) { b = R.a; skip += lm() ? R.z - R.a : 1; } else b = end - (q || MIN); }
   b = Math.max(0, r960(b));
   const d = clamp((t - o.t) / (60000 / o.bpm), MIN, end - b);
   o.tr.notes.push({ t: b, d: r960(d) || MIN, p, v: o.v, _skip: skip }); changed();
@@ -807,7 +838,7 @@ function noteEnd(p, t) {
 let ctlLast = {};
 function control(s, a, b, t) {
   if (s === 0xB0 && (a === 32 || a >= 120) || t < E.first) return;
-  const g = posAt(t), x = r960(lm() ? toLocal(g) : g), pass = lm() ? Math.floor(g / (R.z - R.a)) : segAt(t).pass, k = s + ":" + (s === 0xB0 ? a : ""), tr = cur(), same = c => c.s === s && (s !== 0xB0 || c.a === a), l = ctlLast[k];
+  const g = posAt(t), x = r960(lm() ? toLocal(g) : g), pass = lm() ? passAt(cur(), g).k : segAt(t).pass, k = s + ":" + (s === 0xB0 ? a : ""), tr = cur(), same = c => c.s === s && (s !== 0xB0 || c.a === a), l = ctlLast[k];
   // A new movement replaces the old one in the range it covers
   const from = l && l.pass === pass && l.gen === E.gen && x - l.x < 1 && x >= l.x ? l.x : x;
   tr.ctl = tr.ctl.filter(c => !(same(c) && c.t >= from && c.t <= x && c._skip !== pass));
@@ -823,7 +854,7 @@ const heardOn = new Map();
 function placeOf(t) {
   if (!E.on || t < E.first - 60) return { key: "free", at: null };
   const g = posAt(Math.max(t, E.first)), s = segAt(t);
-  if (cfg.loops) return { key: "loops" + E.gen, at: g };
+  if (cfg.loops) { const o = led ? ledG % (R.z - R.a) : 0; return { key: "loops" + E.gen + ":" + o, at: g - o }; }
   if (S.loop && g >= S.ls && g < S.le) return { key: ["loop", E.gen, S.ls, S.le].join(), at: s.pass * (S.le - S.ls) + g - S.ls, len: S.le - S.ls };
   return { key: "song" + E.gen, at: g };
 }
@@ -860,7 +891,7 @@ function insertHeard() {
   snap(); let i = S.cur, fresh = false; const old = cur();
   if (old.notes.length) { fresh = true; i++; const t = newTrack("Track " + (S.tracks.length + 1), S.tracks.length); Object.assign(t, { mf: old.mf, zm: old.zm && { ...old.zm }, keep: old.keep, guide: old.guide, vol: old.vol }); S.tracks.splice(i, 0, t); }
   if (over()) openLoop(i); else pickTrack(i);
-  const t = cur(), others = S.tracks.some(x => x !== t && x.notes.length); c.fix = cfg.loops && t.vs.length > 1; c.a = c.song ? 0 : cfg.loops ? c.fix ? lpOf(t)[0] : 0 : S.loop ? S.ls : 0; c.le = others ? S.le : 0; c.bars = S.bars; c.t = t; c.n = c.n0; CAP = c; capPut(); capView();
+  const t = cur(), others = S.tracks.some(x => x !== t && x.notes.length); c.a = c.song || cfg.loops ? 0 : S.loop ? S.ls : 0; c.le = others ? S.le : 0; c.bars = S.bars; c.t = t; c.n = c.n0; CAP = c; capPut(); capView();
   if (fresh) toast("Inserted into a new track with the same sound.");
 }
 function capPut() {
@@ -870,7 +901,7 @@ function capPut() {
     for (const { x, r } of b.ctl) t.ctl.push({ t: r960(Math.max(a, a + off + r)), s: x.s, a: x.a, b: x.b }); off += b.len;
   }
   c.len = off - (c.tail ? c.blocks[0].len : 0); S.bars = Math.max(c.bars, Math.ceil((a + off) / S.sig - 1e-6));
-  if (c.fix) c.len = R.z - R.a; else if (cfg.loops) t.lp = [c.song ? a : c.a, (c.song ? a : c.a) + c.len]; else if (S.loop && !c.song) S.le = Math.max(c.le, a + c.len);
+  if (cfg.loops) t.lp = [c.song ? a : c.a, (c.song ? a : c.a) + c.len]; else if (S.loop && !c.song) S.le = Math.max(c.le, a + c.len);
   sel.clear(); inLoop(); changed(); draw();
   $("capt1").textContent = `${t.notes.length} of ${c.blocks.reduce((q, b) => q + b.notes.length, 0)} notes, ${barsText(c.len)}`; $("capbar").hidden = false;
   $("capmore").disabled = c.n >= c.blocks.length || c.blocks.slice(0, c.n + 1).reduce((q, b) => q + b.len, c.a) > 256 * S.sig; $("capless").disabled = c.n <= (c.tail ? 2 : 1);
@@ -933,7 +964,7 @@ function paint() {
   S.tracks.forEach((t, i) => {
     if (i === S.cur) return; if (!cfg.loops) { for (const n of t.notes) note(n, t.color, .2); return; }
     // the other loops as they sound during the pass that was opened
-    const n0 = R.z - R.a, g0 = ledK * n0; for (const q of passes(t, g0, g0 + n0, g0 + n0)) for (const n of ver(t, seqAt(t, q.k)).notes) if (n.t >= q.lo && n.t < q.hi) note({ t: n.t + q.o - g0 + R.a, d: Math.min(n.d, q.end - n.t), p: n.p }, t.color, .2);
+    const n0 = R.z - R.a, g0 = ledG; for (const q of passes(t, g0, g0 + n0, g0 + n0)) for (const n of ver(t, q.v).notes) if (n.t >= q.lo && n.t < q.hi) note({ t: n.t + q.o - g0 + R.a, d: Math.min(n.d, q.end - n.t), p: n.p }, t.color, .2);
   });
   for (const n of cur().notes) {
     const r = note(n, cur().color, sel.has(n) ? 1 : .45 + .5 * n.v / 127);
@@ -977,7 +1008,7 @@ function chordName(ps) {
 }
 let chordKey = "", chordOff = 0;
 function showChord() {
-  let ps = [...held]; if (!ps.length && E.on) { const g = nowBeat(), b = viewBeat(), c = cur(), t = lm() && g >= 0 ? ver(c, verAt(c, Math.floor(g / (R.z - R.a)))) : c; if (g >= 0 && audible(t)) ps = t.notes.filter(n => n.t <= b && n.t + n.d > b).map(n => n.p); }
+  let ps = [...held]; if (!ps.length && E.on) { const g = nowBeat(), c = cur(), q = lm() && g >= 0 ? passAt(c, g) : null, t = q ? ver(c, q.v) : c, b = q ? g - q.o : viewBeat(); if (g >= 0 && (q || !lm()) && audible(t)) ps = t.notes.filter(n => n.t <= b && n.t + n.d > b && (!q || n.t >= lpOf(t)[0])).map(n => n.p); }
   ps = [...new Set(ps)].sort((a, b) => a - b); const key = ps.join(" "), now = performance.now(), el = $("chord");
   // The last chord stays readable for a moment
   if (!key) { if (chordKey) { chordKey = ""; chordOff = now + 1500; el.className = "off"; } if (chordOff && now > chordOff) { chordOff = 0; el.children[0].textContent = el.children[1].textContent = ""; } return; }
@@ -1187,7 +1218,7 @@ function pickTrack(i) {
   if (printing) return; if (i !== S.cur) capEnd();
   if (i === S.cur) { return; } if (E.rec) { toast("Stop recording before you change the track."); return; }
   if (E.on) { E.offs.forEach(o => synth([0x80 | ch(), o.p, 0], performance.now() + LOOK)); E.offs = []; }
-  S.cur = i; if (cfg.loops) { ledV = 0; settle(); resync(); } sel.clear(); changed(); draw(); recall(true); gains();
+  S.cur = i; if (cfg.loops) { openAt(); settle(); resync(); } sel.clear(); changed(); draw(); recall(true); gains();
 }
 function draw() { tracks(); buttons(); top1(); versBar(); need = true; }
 const openO = id => $(id).classList.add("open");
@@ -1203,12 +1234,14 @@ function views() { document.body.classList.toggle("loops", cfg.loops); document.
 // Changes who plays the selected track, so the synth has to let go of its notes
 function openView(fn) { if (E.on) { E.offs.forEach(o => synth([0x80 | ch(), o.p, 0], performance.now() + LOOK)); E.offs = []; } fn(); views(); size(); if (!over()) fitView(); draw(); gains(); }
 let start0 = 0;
-function openLoop(i, v, k) {
+// The version the piano roll shows for the selected track: what plays at the open position, otherwise its first block
+function openAt() { const t = cur(), on = led; led = false; const q = passAt(t, ledG), b = t.bl[0]; led = on; ledV = q ? q.v : b ? b.v : 0; ledG = q ? q.k : b ? b.a : 0; if (led && !E.on) E.start = ledG; }
+function openLoop(i, v, g) {
   if (printing) return; pickTrack(i); if (S.cur !== i) return; if (!led) start0 = E.start;
-  openView(() => { led = true; ledV = v === undefined ? seqAt(cur(), 0) : v; ledK = k || 0; settle(); sel.clear(); if (!E.on) E.start = ledK * (R.z - R.a) + E.start % (R.z - R.a); resync(); });
+  openView(() => { ledG = g || 0; if (v === undefined) { ledG = E.on ? Math.max(0, nowBeat()) : start0; openAt(); } else ledV = v; led = true; settle(); sel.clear(); if (!E.on) E.start = start0 >= ledG && start0 < ledG + R.z - R.a ? start0 : ledG; resync(); });
 }
 $("lpb").onclick = () => {
-  if (printing || !noRec()) return; capEnd(); if (led) { openView(() => { led = false; ledV = ledK = 0; settle(); sel.clear(); E.start = start0; resync(); }); return; }
+  if (printing || !noRec()) return; capEnd(); if (led) { openView(() => { led = false; ledV = ledG = 0; settle(); sel.clear(); E.start = start0; resync(); }); return; }
   stop(); sel.clear(); cfg.loops = !cfg.loops; saveCfg(); lx = 0; E.start = cfg.loops || !S.loop ? 0 : S.ls; openView(() => {});
 };
 $("lpall").onclick = () => printTracks(stale());
@@ -1217,26 +1250,50 @@ function versBar() {
   const b = $("vers"), t = cur(), show = cfg.loops && led && t.vs.length > 1; b.style.display = show ? "flex" : "none"; b.textContent = ""; if (!show) return; b.append("Version");
   t.vs.forEach((_, v) => { const k = document.createElement("button"); k.textContent = letter(v); k.className = v === t.av ? "on" : ""; k.setAttribute("aria-label", "Open version " + letter(v)); k.onclick = () => { if (noRec() && v !== t.av) { capEnd(); openView(() => { ledV = v; settle(); sel.clear(); resync(); }); } }; b.append(k); });
 }
-// Tap on a pass in the overview
-function verSheet(i, k) {
-  pickTrack(i); if (S.cur !== i) return; const t = cur(), v = seqAt(t, k), n = R.z - R.a, here = t.seq.some(x => x[0] === k), go = fn => { snap(); fn(); resync(); changed(); draw(); $("ovVer").classList.remove("open"); };
-  $("vh").textContent = `${t.name}, pass ${k + 1} (bar ${barPos(k * n)})`; $("vnow").textContent = `Version ${letter(v)} plays here.`; $("vedit").textContent = "Edit version " + letter(v); $("vedit").onclick = () => { $("ovVer").classList.remove("open"); openLoop(i, v, k); };
-  const add = (c, text) => { const w = t.vs.length; go(() => { t.vs.push(JSON.parse(JSON.stringify(c))); setFrom(t, k, w); }); openLoop(i, w, k); toast(`Version ${letter(w)} ${text}`); };
-  $("vnew").disabled = $("vempty").disabled = t.vs.length >= 26; $("vnew").onclick = () => { const c = ver(t, v); add({ notes: c.notes, ctl: c.ctl, la: c.la }, `is a copy of ${letter(v)}. Change it now.`); }; $("vempty").onclick = () => add({ notes: [], ctl: [], la: null }, "is empty. Record with ● or use Capture.");
-  $("vswf").hidden = t.vs.length < 2; $("vsw").textContent = ""; t.vs.forEach((_, w) => { const b = document.createElement("button"); b.textContent = letter(w); b.style.minWidth = "56px"; if (w === v) { b.className = "on"; b.disabled = true; } else b.onclick = () => go(() => setFrom(t, k, w)); $("vsw").append(b); });
-  $("vundo").hidden = !here; $("vundo").onclick = () => go(() => { t.seq = t.seq.filter(x => x[0] !== k); tidySeq(t); });
-  $("vdel").hidden = !v; $("vdel").textContent = "Delete version " + letter(v); $("vdel").onclick = () => go(() => { t.vs.splice(v, 1); t.seq = t.seq.filter(x => x[1] !== v).map(x => [x[0], x[1] > v ? x[1] - 1 : x[1]]); tidySeq(t); });
+// Tap in the overview: on a block (x with the pass that starts at s) or on an empty place at beat b
+const close1 = () => $("ovVer").classList.remove("open");
+function blGo(fn) { snap(); fn(); while (cur().vs.length > 1 && !cur().bl.some(b => b.v === cur().vs.length - 1) && !cur().vs[cur().vs.length - 1].notes.length) cur().vs.pop(); resync(); changed(); draw(); close1(); }
+const letters = (box, t, on, fn) => { box.textContent = ""; t.vs.forEach((_, w) => { const b = document.createElement("button"); b.textContent = letter(w); b.style.minWidth = "56px"; b.setAttribute("aria-label", "Version " + letter(w)); if (w === on) { b.className = "on"; b.disabled = true; } else b.onclick = () => fn(w); box.append(b); }); };
+function newVer(c, put, text) { const t = cur(), w = t.vs.length; let b, moved; blGo(() => { t.vs.push(JSON.parse(JSON.stringify(c))); b = put(w); moved = insertBl(t, b); }); openLoop(S.cur, w, b.a); toast(`Version ${letter(w)} ${text}` + (moved ? " The blocks behind it moved back." : ""), moved ? 4500 : 0); }
+function blockSheet(i, x, s) {
+  pickTrack(i); if (S.cur !== i) return; const t = cur(), { b, v, n } = x, endless = x.z === Infinity, full = t.vs.length >= 26, L = letter(v);
+  $("vh").textContent = `${t.name}, ${L}, bar ${barPos(x.a)}`; $("vnow").textContent = endless ? "Repeats without end." : x.z - x.a === n ? "Plays once." : `Plays for ${barsText(x.z - x.a)}.`;
+  $("vblk").hidden = false; $("vgap").hidden = true; $("vedit").textContent = "Edit " + L; $("vedit").onclick = () => { close1(); openLoop(i, v, s); };
+  // Behind a block without end means behind the repetition that was tapped. The new one then goes on without end.
+  const behind = copy => w => { if (!endless) return { a: x.z, d: copy ? b.d && x.z - x.a : 0, v: w }; setD(t, b, s + n - x.a); return { a: s + n, d: null, v: w }; };
+  $("vhint").textContent = endless ? `Behind the repetition you tapped (bar ${barPos(s)}). It then repeats from there on.` : "To move a block, hold it and drag. Its white grip sets how long it plays.";
+  $("vcopy").onclick = () => { let m; blGo(() => { m = insertBl(t, behind(true)(v)); }); if (m) toast("The blocks behind it moved back."); };
+  $("vnew").disabled = $("vempty").disabled = full; $("vnew").onclick = () => newVer(content(ver(t, v)), behind(), `is a copy of ${L}. Change it now.`); $("vempty").onclick = () => newVer({ notes: [], ctl: [], la: null, lp: [0, n] }, behind(), "is empty. Record with ● or use Capture.");
+  $("vswf").hidden = t.vs.length < 2; letters($("vsw"), t, v, w => blGo(() => { b.v = w; }));
+  $("vend").hidden = endless || x.i < t.bl.length - 1; $("vend").onclick = () => blGo(() => { b.d = null; });
+  $("vrem").hidden = false; $("vrem").onclick = () => { blGo(() => { t.bl.splice(t.bl.indexOf(b), 1); }); toast("Block deleted. Undo brings it back."); };
+  $("vdel").hidden = !v; $("vdel").textContent = `Delete version ${L} everywhere`; $("vdel").onclick = () => blGo(() => { t.vs.splice(v, 1); t.bl = t.bl.filter(y => y.v !== v); t.bl.forEach(y => { if (y.v > v) y.v--; }); });
   openO("ovVer");
 }
-const laneUnit = () => Math.max((cfg.lbars || 8) * S.sig, S.sig + Math.max(...S.tracks.map(t => { const [a, z] = lpOf(t); return z - a; })));
+function gapSheet(i, b) {
+  pickTrack(i); if (S.cur !== i) return; const t = cur(), prev = runs(t).filter(x => x.z <= b).pop(), a = Math.max(Math.floor(b / S.sig) * S.sig, prev ? prev.z : 0);
+  $("vh").textContent = `${t.name}, bar ${barPos(a)}`; $("vnow").textContent = "Nothing plays here."; $("vblk").hidden = $("vrem").hidden = $("vdel").hidden = $("vend").hidden = $("vswf").hidden = true; $("vgap").hidden = false;
+  const put = v => ({ a, d: 0, v }); letters($("vput"), t, -1, w => blGo(() => { t.bl.push(put(w)); sortBl(t); }));
+  $("vput0").disabled = t.vs.length >= 26; $("vput0").onclick = () => { const w = t.vs.length, n = sizeOf(t, t.bl.length ? (prev || runs(t)[0]).v : 0); blGo(() => { t.vs.push({ notes: [], ctl: [], la: null, lp: [0, n] }); t.bl.push(put(w)); sortBl(t); }); openLoop(i, w, a); toast(`Version ${letter(w)} is empty. Record with ● or use Capture.`); };
+  openO("ovVer");
+}
+const laneUnit = () => Math.max((cfg.lbars || 8) * S.sig, S.sig + Math.max(...S.tracks.flatMap(t => t.vs.map((_, v) => sizeOf(t, v)))));
 function goTo(b) { E.start = b; if (b < lx || b >= lx + laneUnit()) lx = Math.floor(b / laneUnit()) * laneUnit(); if (E.on && !E.rec) { stop(true); start(false); } top1(); lanes(); }
 $("lview").onchange = () => { cfg.lbars = +$("lview").value; saveCfg(); lx = Math.floor((E.on ? Math.max(0, nowBeat()) : E.start) / laneUnit()) * laneUnit(); lanes(); };
-// Swipe sideways to move along the time line, tap for the rest
-function laneTouch(c, tap) {
-  let g = null, drag = false;
-  c.onpointerdown = e => { if (!g) { g = { id: e.pointerId, x: e.clientX, lx }; drag = false; } };
-  c.onpointermove = e => { if (!g || e.pointerId !== g.id) return; const d = e.clientX - g.x; if (!drag && Math.abs(d) < 10) return; if (!drag) { drag = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} } const n = Math.max(0, Math.round((g.lx - d / c.clientWidth * laneUnit()) / S.sig) * S.sig); if (n !== lx) { lx = n; laneRefs.forEach(r => r.show()); heads2(E.on ? nowBeat() : E.start); } };
-  c.onpointerup = c.onpointercancel = e => { if (g && e.pointerId === g.id) g = null; };
+// Swipe sideways to move along the time line, tap for the rest. Hold and drag moves a block: hold(beat) returns what to call then.
+function scrollLanes(n) { n = Math.max(0, n); if (n === lx) return; lx = n; laneRefs.forEach(r => r.show()); heads2(E.on ? nowBeat() : E.start); }
+// Something is dragged with the finger at the left or right end of the lanes: scroll on
+function edgeRun(c, at) { return setInterval(() => { const r = c.getBoundingClientRect(), x = at(), d = x > r.right - 24 ? 1 : x < r.left + 12 ? -1 : 0; if (d && lx + d * S.sig >= 0) { scrollLanes(lx + d * S.sig); at(true); } }, 300); }
+function laneTouch(c, tap, hold) {
+  let g = null, drag = false, tm = 0, m = null, iv = 0; const beat = x => lx + (x - c.getBoundingClientRect().left) / c.clientWidth * laneUnit();
+  const finish = ok => { clearTimeout(tm); g = null; if (!m) return; clearInterval(iv); const q = m; m = null; q.end(ok); };
+  c.onpointerdown = e => { if (g) return; g = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, lx }; drag = false; if (hold) tm = setTimeout(() => { m = g && hold(beat(g.x)); if (!m) return; drag = true; try { c.setPointerCapture(g.id); } catch (x) {} iv = edgeRun(c, go => { if (go) m.move(beat(g.px)); return Math.abs(g.px - g.x) > 6 ? g.px : c.getBoundingClientRect().left + 50; }); }, 350); };
+  c.onpointermove = e => {
+    if (!g || e.pointerId !== g.id) return; const d = e.clientX - g.x; g.px = e.clientX; if (m) { m.move(beat(e.clientX)); return; } if (Math.hypot(d, e.clientY - g.y) > 8) clearTimeout(tm);
+    if (!drag && Math.abs(d) < 10) return; if (!drag) { drag = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} } scrollLanes(Math.round((g.lx - d / c.clientWidth * laneUnit()) / S.sig) * S.sig);
+  };
+  c.onpointerup = e => { if (g && e.pointerId === g.id) finish(true); }; c.onpointercancel = e => { if (g && e.pointerId === g.id) finish(false); };
+  if (hold) { c.addEventListener("touchmove", e => { if (m) e.preventDefault(); }, { passive: false }); c.oncontextmenu = e => e.preventDefault(); }
   c.onclick = e => { if (!drag) tap(lx + e.offsetX / c.clientWidth * laneUnit()); };
 }
 function paintRuler(c, unit) {
@@ -1248,39 +1305,56 @@ let laneRefs = [], laneDrag = false;
 function lanes() {
   if (laneDrag) return; const box = $("lanes"), y = box.scrollTop, unit = laneUnit(); $("lview").value = cfg.lbars || 8; box.textContent = ""; laneRefs = [];
   const el = (g, c, x) => { const e = document.createElement(g); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
-  { const row = el("div", "lrul"), bx0 = el("div", "lbx"), c = el("canvas"), ph = el("div", "ph"); bx0.append(c, ph); row.append(el("span", "", "Tap a repetition for versions"), bx0); box.append(row); const show = () => paintRuler(c, unit); laneRefs.push({ c, ph, unit, show }); laneTouch(c, b => goTo(Math.floor(b / S.sig) * S.sig)); show(); }
+  { const row = el("div", "lrul"), bx0 = el("div", "lbx"), c = el("canvas"), ph = el("div", "ph"); bx0.append(c, ph); row.append(el("span", "", "Tap a block, or hold to move it"), bx0); box.append(row); const show = () => paintRuler(c, unit); laneRefs.push({ c, ph, unit, show }); laneTouch(c, b => goTo(Math.floor(b / S.sig) * S.sig)); show(); }
   S.tracks.forEach((t, i) => {
-    const row = el("div", "lrow"), lane = el("div", "lane"), hd = el("div", "lhd"), bx1 = el("div", "lbx"), c = el("canvas"), gr = el("div", "gr"), ph = el("div", "ph"), len = el("span", "len"), vs = usedV(t), miss = needs(t), can = vs.length > 0, st = !can ? hasTake(t) ? "ok" : "none" : !miss.length ? "ok" : vs.some(v => hasTake(ver(t, v))) ? "old" : "none";
-    const size1 = () => { const [a, z] = lpOf(t); return z - a; };
-    const set = n => { const a = lpOf(t)[0]; n = clamp(Math.round(n), 1, 256 * S.sig - a); if (n === size1()) return false; t.lp = [a, a + n]; S.bars = Math.max(S.bars, Math.ceil((a + n) / S.sig)); return true; };
-    const show = () => { len.textContent = barsText(size1()); gr.style.left = (size1() - lx) / unit * 100 + "%"; gr.style.display = size1() > lx ? "" : "none"; paintLane(c, t, unit); }, done = () => { inLoop(); changed(); draw(); };
+    const row = el("div", "lrow"), lane = el("div", "lane"), hd = el("div", "lhd"), bx1 = el("div", "lbx"), c = el("canvas"), ph = el("div", "ph"), len = el("span", "len"), vs = usedV(t), miss = needs(t), can = vs.length > 0, st = !can ? hasTake(t) ? "ok" : "none" : !miss.length ? "ok" : vs.some(v => hasTake(ver(t, v))) ? "old" : "none";
+    const many = t.vs.length > 1, size1 = () => sizeOf(t, t.av), grips = new Map(); let lift = null;
+    const set = n => { const a = lpOf(t)[0]; n = clamp(Math.round(n), 1, 256 * S.sig - a); t.lp = [a, a + n]; S.bars = Math.max(S.bars, Math.ceil((a + n) / S.sig)); };
+    const show = () => {
+      len.textContent = many ? t.vs.map((_, v) => letter(v) + " " + +(sizeOf(t, v) / S.sig).toFixed(2)).join(" · ") + " bars" : barsText(size1()); const seen = new Set();
+      for (const x of runs(t)) { const z = Math.min(x.z, lx + unit); if (z <= lx || x.a >= lx + unit || x.z > lx + unit && x.z !== Infinity) continue; seen.add(x.b); let gr = grips.get(x.b); if (!gr) { gr = grip(x.b); grips.set(x.b, gr); bx1.insertBefore(gr, ph); } const w = Math.min(36, (z - x.a) / unit * c.clientWidth / 2); gr.style.width = w + "px"; gr.style.left = `calc(${(z - lx) / unit * 100}% - ${w}px)`; }
+      grips.forEach((gr, b) => { gr.style.display = seen.has(b) || laneDrag ? "" : "none"; }); paintLane(c, t, unit, lift);
+    }, done = () => { inLoop(); changed(); draw(); };
     const step1 = d => { if (!noRec()) return; const b = size1() / S.sig, n = Math.max(1, d > 0 ? Math.floor(b + 1e-6) + 1 : Math.ceil(b - 1e-6) - 1) * S.sig; if (n === size1()) return; snap(); set(n); done(); };
     const mk = (x, label, fn, cls) => { const b = el("button", cls, x); b.setAttribute("aria-label", label + " " + t.name); b.onclick = fn; hd.append(b); return b; };
-    mk("−", "One bar less for", () => step1(-1)); hd.append(len); mk("+", "One bar more for", () => step1(1)); hd.append(el("span", "sp"));
+    if (!many) mk("−", "One bar less for", () => step1(-1)); hd.append(len); if (!many) mk("+", "One bar more for", () => step1(1)); hd.append(el("span", "sp"));
     const ab = st === "ok" ? mk("Audio", "Audio of", () => { pickTrack(i); audioSheet(); openO("ovAudio"); }, "on") : mk(st === "none" ? "Make audio" : "Renew audio", st === "none" ? "Record the audio loop of" : "Record again the audio loop of", () => { if (noRec()) printTracks([t]); }, st === "none" ? "" : "old"); ab.disabled = !can && st !== "ok";
-    mk("Edit", "Edit the notes of", () => openLoop(i)); laneTouch(c, b => { const k = Math.floor(b / size1()); if (!k && t.vs.length < 2) openLoop(i); else if (noRec()) verSheet(i, k); });
-    let g = null;
-    gr.onpointerdown = e => { if (g || !noRec()) return; e.preventDefault(); try { gr.setPointerCapture(e.pointerId); } catch (x) {} g = { id: e.pointerId, x: e.clientX, n: size1(), did: false }; laneDrag = true; };
-    gr.onpointermove = e => { if (!g || e.pointerId !== g.id) return; const n = clamp(Math.round((g.n + (e.clientX - g.x) / bx1.clientWidth * unit) / S.sig) * S.sig, S.sig, Math.max(S.sig, lx + unit)); if (Math.abs(e.clientX - g.x) < 6 && !g.did || n === size1()) return; if (!g.did) { g.did = true; snap(); } set(n); show(); };
-    gr.onpointerup = gr.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; const d = g.did; g = null; laneDrag = false; if (d) done(); };
-    bx1.append(c, gr, ph); lane.append(hd, bx1); row.append(card(t, i), lane); box.append(row); laneRefs.push({ t, c, ph, unit, show }); show();
+    mk("Edit", "Edit the notes of", () => openLoop(i)); 
+    const under = b => runs(t).find(x => b >= x.a && b < x.z);
+    laneTouch(c, b => { if (!noRec()) return; const x = under(b); if (x) blockSheet(i, x, x.a + Math.floor((b - x.a) / x.n) * x.n); else gapSheet(i, b); }, b0 => {
+      const x = under(b0); if (!x || printing || !noRec()) return null; const a0 = x.a, size = x.z - x.a, all = [...t.bl]; let did = false; lift = x.b; laneDrag = true; show();
+      return { move: b => { const a = freeAt(t, x.b, size, Math.max(0, Math.round(a0 + b - b0))); if (a === null || a === x.b.a) return; if (!did) { snap(); did = true; } x.b.a = a; sortBl(t); show(); },
+        end: ok => { lift = null; laneDrag = false; if (!ok && did) { x.b.a = a0; t.bl = all; past.pop(); undoBtns(); } if (did && ok) done(); else show(); } };
+    });
+    function grip(b) {
+      const gr = el("div", "gr"); let g = null, iv = 0;
+      const move = () => { const x = runs(t).find(x => x.b === b), nx = t.bl[x.i + 1], r = c.getBoundingClientRect(), z = Math.round(lx + (g.px - r.left + g.off) / r.width * unit), d = clamp(z - b.a, 1, nx ? nx.a - b.a : Infinity); if (d === x.z - x.a) return; if (!g.did) { g.did = true; snap(); } setD(t, b, d); show(); };
+      gr.onpointerdown = e => { if (g || printing || !noRec()) return; e.preventDefault(); try { gr.setPointerCapture(e.pointerId); } catch (x) {} const x = runs(t).find(x => x.b === b), r = c.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX, px: e.clientX, off: r.left + (Math.min(x.z, lx + unit) - lx) / unit * r.width - e.clientX, did: false }; laneDrag = true; iv = edgeRun(c, go => { if (go) move(); return g.did ? g.px : r.left + 50; }); };
+      gr.onpointermove = e => { if (!g || e.pointerId !== g.id) return; g.px = e.clientX; if (g.did || Math.abs(g.px - g.x) >= 6) move(); };
+      gr.onpointerup = gr.onpointercancel = e => { if (!g || e.pointerId !== g.id) return; clearInterval(iv); const d = g.did; g = null; laneDrag = false; if (d) done(); else if (e.type === "pointerup") { const x = runs(t).find(x => x.b === b); blockSheet(i, x, x.a + Math.floor((Math.min(x.z, lx + unit) - 1 - x.a) / x.n) * x.n); } };
+      return gr;
+    }
+    bx1.append(c, ph); lane.append(hd, bx1); row.append(card(t, i), lane); box.append(row); laneRefs.push({ t, c, ph, unit, show }); show();
   });
   box.append(addBtn()); box.scrollTop = y; const n = stale().length; $("lpall").textContent = `Make all audio (${n})`; $("lpall").disabled = !n; heads2(E.on ? nowBeat() : E.start);
 }
-// The first pass of every version run in full colour, its repetitions pale. A loop with audio shows its waveform instead of the notes.
-function paintLane(c, tr, unit) {
-  const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1; if (!w) return; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext("2d"), px = w / unit, [a, z] = lpOf(tr), n = z - a; g.scale(dpr, dpr);
+// The first pass of every block in full colour, its repetitions pale behind a dashed line. A loop with audio shows its waveform instead of the notes.
+function paintLane(c, tr, unit, lift) {
+  const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1; if (!w) return; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext("2d"), px = w / unit; g.scale(dpr, dpr);
   const look = tr.vs.map((_, v) => { const t = ver(tr, v), ns = partOf(t), buf = playsTake(t) ? takes.get(t.la.id) : null; return { ns, d: buf && buf.getChannelData(0), per: buf && 60 / S.bpm * buf.sampleRate / px }; }), ps = look.flatMap(l => l.ns.map(x => x.p));
   const lo = Math.min(...ps), hi = Math.max(...ps), nh = clamp((h - 16) / (hi - lo + 1), 2, 10), y = p => hi === lo ? (h - nh) / 2 : 8 + (hi - p) / (hi - lo) * (h - 16 - nh);
-  for (let k = Math.floor(lx / n); k * n < lx + unit; k++) {
-    const x0 = (k * n - lx) * px, v = seqAt(tr, k), first = !k || tr.seq.some(x => x[0] === k), { ns, d, per } = look[v];
-    g.save(); g.beginPath(); g.roundRect(x0 + 1, 1, Math.max(1, n * px - 2), h - 2, Math.min(8, n * px / 4)); g.clip(); g.fillStyle = tr.color; g.globalAlpha = first ? .22 : .07; g.fillRect(x0, 0, n * px, h); g.globalAlpha = first ? 1 : .3;
-    if (d) for (let x = Math.max(0, -Math.floor(x0 / 2) * 2); x < n * px && x0 + x < w; x += 2) { let m = 0; const s0 = Math.floor(x * per), s1 = Math.min(d.length, Math.floor((x + 2) * per)), st = Math.max(1, (s1 - s0) >> 6); for (let i = s0; i < s1; i += st) m = Math.max(m, Math.abs(d[i])); const q = Math.max(1, m / PEAK * (h - 14)); g.fillRect(x0 + x, (h - q) / 2, 1.4, q); }
-    else for (const x of ns) g.fillRect(x0 + (x.t - a) * px, y(x.p), Math.max(2, Math.min(x.d, z - x.t) * px - 1), nh);
-    if (tr.vs.length > 1 && n * px > 16) { g.globalAlpha = first ? 1 : .6; g.font = "600 13px -apple-system, system-ui, sans-serif"; g.lineWidth = 3; g.strokeStyle = "#14161a"; g.strokeText(letter(v), x0 + 6, 15); g.fillStyle = "#fff"; g.fillText(letter(v), x0 + 6, 15); }
-    g.restore();
-  }
   g.fillStyle = "rgba(255,255,255,.12)"; for (let b = lx + S.sig; b < lx + unit; b += S.sig) g.fillRect((b - lx) * px, 0, 1, h);
+  for (const { b, a, z, v, A, n } of runs(tr)) {
+    if (a >= lx + unit || z <= lx) continue; const { ns, d, per } = look[v], X0 = (a - lx) * px, X1 = Math.min(w + 20, (z - lx) * px), box = () => { g.beginPath(); g.roundRect(X0 + 1, 1, Math.max(1, X1 - X0 - 2), h - 2, Math.min(8, (X1 - X0) / 4)); };
+    g.save(); box(); g.clip(); g.fillStyle = tr.color; g.globalAlpha = b === lift ? .4 : .2; g.fillRect(X0, 0, X1 - X0, h);
+    for (let k = Math.max(0, Math.floor((lx - a) / n)); a + k * n < Math.min(z, lx + unit); k++) {
+      const x0 = X0 + k * n * px; if (k) { g.globalAlpha = n * px > 12 ? .6 : .25; g.setLineDash([4, 4]); g.strokeStyle = "#c9ccd2"; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0, h); g.stroke(); g.setLineDash([]); } g.globalAlpha = k ? .4 : 1;
+      if (d) for (let x = Math.max(0, -Math.floor(x0 / 2) * 2); x < n * px && x0 + x < w; x += 2) { let m = 0; const s0 = Math.floor(x * per), s1 = Math.min(d.length, Math.floor((x + 2) * per)), st = Math.max(1, (s1 - s0) >> 6); for (let i = s0; i < s1; i += st) m = Math.max(m, Math.abs(d[i])); const q = Math.max(1, m / PEAK * (h - 14)); g.fillRect(x0 + x, (h - q) / 2, 1.4, q); }
+      else for (const x of ns) g.fillRect(x0 + (x.t - A) * px, y(x.p), Math.max(2, Math.min(x.d, A + n - x.t) * px - 1), nh);
+    }
+    g.globalAlpha = 1; if (tr.vs.length > 1) { const tx = Math.max(X0, 0) + 7; g.font = "600 13px -apple-system, system-ui, sans-serif"; g.lineWidth = 3; g.strokeStyle = "#14161a"; g.strokeText(letter(v), tx, 16); g.fillStyle = "#fff"; g.fillText(letter(v), tx, 16); }
+    g.restore(); g.lineWidth = b === lift ? 3 : 1.5; g.strokeStyle = b === lift ? "#fff" : tr.color; box(); g.stroke();
+  }
 }
 // The view turns the page when the playhead leaves it on the right
 let headAt = 0;
@@ -1321,7 +1395,7 @@ $("bpm").onchange = () => setBpm(parseFloat($("bpm").value.replace(",", "."))); 
 let taps = []; $("tap").onclick = () => { const n = performance.now(); if (taps.length && n - taps[taps.length - 1] > 2000) taps = []; taps.push(n); if (taps.length > 8) taps.shift(); if (taps.length > 2) setBpm(Math.round(60000 * (taps.length - 1) / (n - taps[0]))); };
 function setLen(bars, sig) {
   if (!Number.isFinite(bars) || E.rec) return; bars = clamp(Math.round(bars), 1, 256); const len = bars * sig, cut = S.tracks.flatMap(parts).some(t => t.notes.some(n => n.t >= len));
-  const doIt = () => { snap(); if (E.on) stop(); S.bars = bars; S.sig = sig; S.tracks.flatMap(parts).forEach(t => { t.notes = t.notes.filter(n => n.t < len); t.notes.forEach(n => n.d = Math.min(n.d, len - n.t)); t.ctl = t.ctl.filter(c => c.t < len); }); sel.clear(); if (S.ls >= len) S.ls = 0; S.le = Math.min(S.le, len); S.tracks.forEach(t => { if (t.lp) t.lp = t.lp[0] >= len ? null : [t.lp[0], Math.min(t.lp[1], len)]; }); E.start = Math.min(E.start, len - 1); bound(); changed(); draw(); };
+  const doIt = () => { snap(); if (E.on) stop(); S.bars = bars; S.sig = sig; S.tracks.flatMap(parts).forEach(t => { t.notes = t.notes.filter(n => n.t < len); t.notes.forEach(n => n.d = Math.min(n.d, len - n.t)); t.ctl = t.ctl.filter(c => c.t < len); }); sel.clear(); if (S.ls >= len) S.ls = 0; S.le = Math.min(S.le, len); S.tracks.flatMap(parts).forEach(t => { if (t.lp) t.lp = [t.lp[0] >= len ? 0 : t.lp[0], Math.min(t.lp[1], len)]; }); E.start = Math.min(E.start, len - 1); bound(); changed(); draw(); };
   const show = () => { $("bars").value = S.bars; $("sig").value = S.sig; };
   if (cut) ask("This removes notes behind the new end.", "Shorten").then(y => { if (y) doIt(); show(); }); else { doIt(); show(); }
 }
@@ -1343,9 +1417,9 @@ $("zmnum").onchange = () => setZm(numOr("zmnum")); $("zmuse").onclick = () => se
 $("keep").onchange = () => { cur().keep = $("keep").checked; pedal(cur(), true); changed(); tracks(); trackSheet(); };
 $("guide").onchange = () => { cur().guide = $("guide").value; changed(); };
 const noRec = () => { if (E.rec) toast("Stop recording first."); return !E.rec; };
-$("tdup").onclick = () => { if (!noRec()) return; snap(); const c = JSON.parse(JSON.stringify(cur())); c.id = uid(); c.name = (c.name + " copy").slice(0, 40); c.color = COLORS[S.tracks.length % COLORS.length]; S.tracks.splice(S.cur + 1, 0, c); S.cur++; ledV = 0; settle(); sel.clear(); changed(); draw(); trackSheet(); };
+$("tdup").onclick = () => { if (!noRec()) return; snap(); const c = JSON.parse(JSON.stringify(cur())); c.id = uid(); c.name = (c.name + " copy").slice(0, 40); c.color = COLORS[S.tracks.length % COLORS.length]; S.tracks.splice(S.cur + 1, 0, c); S.cur++; openAt(); settle(); sel.clear(); changed(); draw(); trackSheet(); };
 $("tclrn").onclick = () => { if (!noRec()) return; edit(() => { cur().notes = []; sel.clear(); }); toast("Notes cleared. Undo brings them back."); }; $("tclrc").onclick = () => { if (!noRec()) return; const n = cur().ctl.length; edit(() => { cur().ctl = []; }); toast(n + " controller events cleared"); };
-$("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toast("A project needs at least one track."); return; } snap(); S.tracks.splice(S.cur, 1); S.cur = Math.min(S.cur, S.tracks.length - 1); ledV = 0; settle(); sel.clear(); $("ovTrack").classList.remove("open"); changed(); draw(); recall(true); toast("Track deleted. Undo brings it back."); };
+$("tdel").onclick = () => { if (!noRec()) return; if (S.tracks.length < 2) { toast("A project needs at least one track."); return; } snap(); S.tracks.splice(S.cur, 1); S.cur = Math.min(S.cur, S.tracks.length - 1); openAt(); settle(); sel.clear(); $("ovTrack").classList.remove("open"); changed(); draw(); recall(true); toast("Track deleted. Undo brings it back."); };
 
 /* mixer */
 const db20 = v => (20 * Math.log10(Math.max(v, 1e-6))).toFixed(0).replace("-", "−");
@@ -1457,28 +1531,28 @@ function zip(files) {
   const size = dir.reduce((a, d) => a + d.length, 0), all = [...parts, ...dir, new Uint8Array([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...le(files.length, 2), ...le(files.length, 2), ...le(size, 4), ...le(off, 4), 0, 0])], out = new Uint8Array(all.reduce((a, d) => a + d.length, 0)); let o = 0; for (const p of all) { out.set(p, o); o += p.length; } return out;
 }
 const byTime = a => [...a].sort((x, y) => x.t - y.t || (x.p || 0) - (y.p || 0));
-// Loops view: how long the exported arrangement is. All loops meet again at its end, unless that takes more than 64 bars.
+// Loops view: how long the exported arrangement is: to the end of the last block. Blocks without end meet again there, unless that takes more than 64 bars.
 function loopTotal() {
-  const gcd = (a, b) => b ? gcd(b, a % b) : a, max = 64 * S.sig, used = S.tracks.filter(t => usedV(t).length), size = t => lpOf(t)[1] - lpOf(t)[0]; let l = 1; for (const t of used) { l = l / gcd(l, size(t)) * size(t); if (l > max) break; }
-  const need = Math.max(...S.tracks.map(size), ...used.map(t => t.seq.length ? (t.seq[t.seq.length - 1][0] + 1) * size(t) : 0));      // every version is heard at least once
-  if (l > max) return Math.max(max, need); return Math.max(l, Math.ceil(need / l) * l > max ? Math.ceil(need / S.sig) * S.sig : Math.ceil(need / l) * l);
+  const gcd = (a, b) => b ? gcd(b, a % b) : a, max = 64 * S.sig, all = S.tracks.filter(t => usedV(t).length).flatMap(runs), free = all.filter(x => x.z === Infinity); let l = 1; for (const x of free) { l = l / gcd(l, x.n) * x.n; if (l > max) break; }
+  const need = Math.max(...S.tracks.map(t => sizeOf(t, 0)), ...all.map(x => x.z === Infinity ? x.a + x.n : x.z)), bars = Math.ceil(need / S.sig) * S.sig;      // every block is heard at least once
+  if (!free.length) return Math.max(S.sig, bars); if (l > max) return Math.max(max, bars); return Math.ceil(need / l) * l > max ? bars : Math.ceil(need / l) * l;
 }
-// The stretches between version changes: from and to in beats
-function stretches(t, len) { const n = lpOf(t)[1] - lpOf(t)[0], at = [[0, 0], ...t.seq].filter((x, i, l) => !l.some((y, j) => j > i && y[0] === x[0])); return at.map(([k, v], i) => ({ v, a: k * n, b: Math.min(len, i + 1 < at.length ? at[i + 1][0] * n : len) })).filter(x => x.b > x.a); }
+// The blocks of a track up to that length: from and to in beats, nx: where the next one starts
+const stretches = (t, len) => runs(t).map((x, i, l) => ({ v: x.v, a: x.a, b: Math.min(len, x.z), n: x.n, nx: i + 1 < l.length ? l[i + 1].a : len })).filter(x => x.b > x.a);
 const oneLoop = t => { const [a, z] = lpOf(t); return { ...t, notes: partOf(t).map(n => ({ ...n, t: n.t - a, d: Math.min(n.d, z - n.t) })), ctl: t.ctl.filter(c => inLp(t, c)).map(c => ({ ...c, t: c.t - a })) }; };
-function unroll(t, len) { const q = passes(t, 0, len, len), all = (key, f) => q.flatMap(r => ver(t, seqAt(t, r.k))[key].filter(x => x.t >= r.lo && x.t < r.hi).map(x => f(x, r))); return { ...t, notes: all("notes", (n, r) => ({ ...n, t: n.t + r.o, d: Math.min(n.d, r.end - n.t) })), ctl: all("ctl", (c, r) => ({ ...c, t: c.t + r.o })) }; }
+function unroll(t, len) { const q = passes(t, 0, len, len, true), all = (key, f) => q.flatMap(r => ver(t, r.v)[key].filter(x => x.t >= r.lo && x.t < r.hi).map(x => f(x, r))); return { ...t, notes: all("notes", (n, r) => ({ ...n, t: n.t + r.o, d: Math.min(n.d, r.end - n.t) })), ctl: all("ctl", (c, r) => ({ ...c, t: c.t + r.o })) }; }
 // Exactly one pass, with the tail laid over the beginning
 function fold(b, beats) { const n = Math.round(beats * 60 / S.bpm * b.sampleRate), o = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: b.sampleRate }); for (let c = 0; c < 2; c++) { const x = b.getChannelData(c), y = o.getChannelData(c); for (let i = 0; i < x.length; i++) y[i % n] += x[i]; } return o; }
 function dawproject() {
-  let id = 0; const I = () => `id="id${id++}"`, f = v => v.toFixed(6), len = cfg.loops ? loopTotal() : songLen(), used = S.tracks.filter(t => cfg.loops ? usedV(t).length : t.notes.length || t.ctl.length), runs = t => cfg.loops ? stretches(t, len).map(x => ({ ...x, c: ver(t, x.v), tag: t.vs.length > 1 ? " " + letter(x.v) : "" })) : [{ c: t, a: 0, b: len, tag: "" }], rep = t => cfg.loops ? ` loopStart="0.0" loopEnd="${f(lpOf(t)[1] - lpOf(t)[0])}"` : "", auds = cfg.exAudio === false ? [] : S.tracks.filter(t => cfg.loops ? runs(t).some(x => playsTake(x.c)) : playsTake(t)), files = [], trs = used.length ? used : S.tracks, ids = trs.map((_, i) => "t" + i), out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', '<Project version="1.0">', '<Application name="MIDI Sketchpad" version="1.0"/>', "<Transport>", `<Tempo max="666.000000" min="20.000000" unit="bpm" value="${f(S.bpm)}" ${I()} name="Tempo"/>`, `<TimeSignature denominator="4" numerator="${S.sig}" ${I()}/>`, "</Transport>", "<Structure>"];
+  let id = 0; const I = () => `id="id${id++}"`, f = v => v.toFixed(6), len = cfg.loops ? loopTotal() : songLen(), used = S.tracks.filter(t => cfg.loops ? usedV(t).length : t.notes.length || t.ctl.length), clips = t => cfg.loops ? stretches(t, len).map(x => ({ ...x, c: ver(t, x.v), tag: t.vs.length > 1 ? " " + letter(x.v) : "" })) : [{ c: t, a: 0, b: len, tag: "" }], rep = x => cfg.loops ? ` loopStart="0.0" loopEnd="${f(x.n)}"` : "", auds = cfg.exAudio === false ? [] : S.tracks.filter(t => cfg.loops ? clips(t).some(x => playsTake(x.c)) : playsTake(t)), files = [], trs = used.length ? used : S.tracks, ids = trs.map((_, i) => "t" + i), out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', '<Project version="1.0">', '<Application name="MIDI Sketchpad" version="1.0"/>', "<Transport>", `<Tempo max="666.000000" min="20.000000" unit="bpm" value="${f(S.bpm)}" ${I()} name="Tempo"/>`, `<TimeSignature denominator="4" numerator="${S.sig}" ${I()}/>`, "</Transport>", "<Structure>"];
   const chn = (role, mute, dest, cid) => `<Channel audioChannels="2" ${dest}role="${role}" solo="false" id="${cid}"><Mute value="${mute}" ${I()} name="Mute"/><Pan max="1.000000" min="0.000000" unit="normalized" value="0.500000" ${I()} name="Pan"/><Volume max="2.000000" min="0.000000" unit="linear" value="1.000000" ${I()} name="Volume"/></Channel>`;
   trs.forEach((t, i) => out.push(`<Track contentType="notes" loaded="true" id="${ids[i]}" name="${esc(t.name)}" color="${t.color}" comment="${esc(soundText(t))}">${chn("regular", t.mute, 'destination="master" ', "c" + i)}</Track>`));
   auds.forEach((t, i) => out.push(`<Track contentType="audio" loaded="true" id="a${i}" name="${esc(t.name)} (audio)" color="${t.color}">${chn("regular", false, 'destination="master" ', "ac" + i).replace('unit="linear" value="1.000000"', `unit="linear" value="${Math.min(2, t.vol).toFixed(6)}"`)}</Track>`));
   out.push(`<Track contentType="audio notes" loaded="true" id="mt" name="Master">${chn("master", false, "", "master")}</Track>`, "</Structure>", `<Arrangement ${I()}>`, `<Lanes timeUnit="beats" ${I()}>`);
   trs.forEach((tr, i) => {
     out.push(`<Lanes track="${ids[i]}" ${I()}><Clips ${I()}>`);
-    for (const x of runs(tr)) {
-    const t = cfg.loops ? oneLoop(x.c) : x.c; out.push(`<Clip time="${f(x.a)}" duration="${f(x.b - x.a)}" playStart="0.0"${rep(tr)} name="${esc(t.name + x.tag + " (" + soundText(t) + ")")}">`);
+    for (const x of clips(tr)) {
+    const t = cfg.loops ? oneLoop(x.c) : x.c; out.push(`<Clip time="${f(x.a)}" duration="${f(x.b - x.a)}" playStart="0.0"${rep(x)} name="${esc(t.name + x.tag + " (" + soundText(t) + ")")}">`);
     const notes = `<Notes ${I()}>` + byTime(t.notes).map(n => `<Note time="${f(n.t)}" duration="${f(n.d)}" channel="0" key="${n.p}" vel="${f(n.v / 127)}" rel="0.500000"/>`).join("") + "</Notes>";
     if (t.ctl.length) {
       const m = new Map(); byTime(t.ctl).forEach(c => { const k = c.s === 0xB0 ? `expression="channelController" channel="0" controller="${c.a}"` : c.s === 0xD0 ? 'expression="channelPressure" channel="0"' : 'expression="pitchBend" channel="0"'; if (!m.has(k)) m.set(k, []); m.get(k).push([c.t, c.s === 0xB0 ? c.b / 127 : c.s === 0xD0 ? c.a / 127 : (c.a + c.b * 128) / 16383]); });
@@ -1489,11 +1563,11 @@ function dawproject() {
   });
   auds.forEach((t, i) => {
     const done = new Map(); out.push(`<Lanes track="a${i}" ${I()}><Clips ${I()}>`);
-    for (const x of runs(t)) {
-      if (!playsTake(x.c)) continue; const a = au(x.c);
-      if (!done.has(a.id)) { const b0 = takes.get(a.id), b = cfg.loops ? fold(b0, a.b - a.a) : b0, file = `audio/${i + 1} ${t.name.replace(/[^\w \-]/g, "_")}${x.tag}.wav`; files.push([file, wav(b)]); done.set(a.id, [b, file]); }
-      const [b, file] = done.get(a.id), beats = b.duration * S.bpm / 60;
-      out.push(`<Clip time="${f(cfg.loops ? x.a : a.a)}" duration="${f(cfg.loops ? x.b - x.a : beats)}" playStart="0.0"${rep(t)} name="${esc(t.name + x.tag)}"><Clips ${I()}><Clip time="0.0" duration="${f(beats)}" contentTimeUnit="beats" playStart="0.0" fadeTimeUnit="beats" fadeInTime="0.0" fadeOutTime="0.0"><Warps contentTimeUnit="seconds" timeUnit="beats" ${I()}><Audio channels="2" duration="${b.duration.toFixed(9)}" sampleRate="${b.sampleRate}" ${I()}><File path="${esc(file)}"/></Audio><Warp time="0.0" contentTime="0.0"/><Warp time="${beats.toFixed(9)}" contentTime="${b.duration.toFixed(9)}"/></Warps></Clip></Clips></Clip>`);
+    for (const x of clips(t)) {
+      if (!playsTake(x.c)) continue; const a = au(x.c), once = cfg.loops && x.b - x.a <= x.n, key = a.id + once;      // played once, the tail rings on behind it
+      if (!done.has(key)) { const b0 = takes.get(a.id), b = cfg.loops && !once ? fold(b0, a.b - a.a) : b0, file = `audio/${i + 1} ${t.name.replace(/[^\w \-]/g, "_")}${x.tag}${once ? " once" : ""}.wav`; files.push([file, wav(b)]); done.set(key, [b, file]); }
+      const [b, file] = done.get(key), beats = b.duration * S.bpm / 60;
+      out.push(`<Clip time="${f(cfg.loops ? x.a : a.a)}" duration="${f(once ? x.b - x.a < x.n ? x.b - x.a : Math.min(beats, x.nx - x.a) : cfg.loops ? x.b - x.a : beats)}" playStart="0.0"${once ? "" : rep(x)} name="${esc(t.name + x.tag)}"><Clips ${I()}><Clip time="0.0" duration="${f(beats)}" contentTimeUnit="beats" playStart="0.0" fadeTimeUnit="beats" fadeInTime="0.0" fadeOutTime="0.0"><Warps contentTimeUnit="seconds" timeUnit="beats" ${I()}><Audio channels="2" duration="${b.duration.toFixed(9)}" sampleRate="${b.sampleRate}" ${I()}><File path="${esc(file)}"/></Audio><Warp time="0.0" contentTime="0.0"/><Warp time="${beats.toFixed(9)}" contentTime="${b.duration.toFixed(9)}"/></Warps></Clip></Clips></Clip>`);
     }
     out.push("</Clips></Lanes>");
   });
