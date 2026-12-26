@@ -92,7 +92,7 @@ A track is a row of blocks on the time line. A dashed line shows where the loop 
 - **Move:** hold a block until it lights up, then drag it. It snaps to beats, not to its loop length, and does not cover other blocks. At the edge the view scrolls on.
 - **White grip:** sets how long the block plays. Longer than its loop, and the loop repeats. As long as its loop, and it plays once. A block without end has its grip at the right edge of the view.
 - **Tap a block** for the rest: edit it, or add something behind it: the same again, a new version (a copy to change) or an empty version. With a block without end, “behind” means behind the repetition you tapped. The new block then repeats without end.
-- **Fade in** and **Fade out** are set in the same menu, in quarter beats, and drawn as a line in the block. They apply to audio and the guide sound, not to notes that play live on the MiniFreak. A block without end has no fade out.
+- **Fade in** and **Fade out** are set in the same menu, and drawn as a line in the block. The slider gives short fades most of its width, − and + change them by an eighth of a beat. Fades apply to audio and the guide sound, not to notes that play live on the MiniFreak. A block without end has no fade out.
 - If there is no room behind a block, the following ones move back as far as needed. Moving or shortening a block never changes the others.
 - **Tap a gap** to place a version there.
 - **Repeat without end** is offered for the last block of a track. **Delete block** leaves a gap; the version is kept and can be placed again.
