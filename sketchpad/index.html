@@ -154,7 +154,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v38</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v39</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -210,6 +210,9 @@
 <div class="overlay" id="ovProj"><div class="sheet">
   <div class="shead"><h2>Projects</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="pname">Name of this project</label><input type="text" id="pname" maxlength="60" autocomplete="off"></div>
+  <div class="fld"><span class="lb">Export the song as audio</span><div class="r"><label for="sgA">Bars</label><input type="number" id="sgA" min="1" inputmode="numeric" aria-label="First bar"><label for="sgB">to</label><input type="number" id="sgB" min="1" inputmode="numeric" aria-label="Last bar"><select id="sgF" aria-label="File format"><option value="wav">WAV</option><option value="mp3">MP3</option></select></div>
+    <label class="chk"><input type="checkbox" id="sgT"> Let the last notes ring out</label><label class="chk" id="sgGw"><input type="checkbox" id="sgG"> Include guide sounds for tracks without audio</label><p id="sgmsg"></p>
+    <div class="r" style="margin-top:10px"><button class="go" id="sgGo">Create file</button><button class="go" id="sgSave" hidden></button></div></div>
   <div class="fld"><span class="lb">Export for Bitwig</span><div class="r"><button class="go" id="exDaw">DAWproject</button><button id="exMid">MIDI file</button></div><p>In Bitwig, open the .dawproject file directly. The preset and patch of each track are in its clip name.</p><p id="exlp">In the Loops view, every block becomes a clip at its place, with its own loop length.</p><label class="chk"><input type="checkbox" id="exAud"> Include the audio recordings as extra tracks</label></div>
   <div class="fld"><span class="lb">Backup</span><div class="r"><button id="exJson">Save project file</button><button id="imJson">Open project file</button><input type="file" id="file" accept=".json,application/json" hidden></div><p>Projects are kept in this browser only. Save a file for anything you want to keep. The file contains no audio, you can record that again from the notes.</p></div>
   <div class="fld"><span class="lb">On this device</span><div class="plist" id="plist"></div><button id="pnew">New project</button></div>
@@ -558,8 +561,11 @@ function tone(at, type, f, peak, attack, hold, rel, cut, out) {
 }
 function clickAt(perf, accent) { const t = acTime(perf); if (t !== null && cfg.vClick > 0) tone(t, "square", accent ? 1760 : 1175, .25 * cfg.vClick, .001, .012, .03); }
 function guideAt(perf, n, secs, kind, vol, x, g) {       // x: its block, g: its beat, for the fades
-  const t = acTime(perf); if (t === null || cfg.vGuide <= 0) return;
-  const f = 440 * Math.pow(2, (n.p - 69) / 12), v = .22 * cfg.vGuide * vol * (.3 + .7 * n.v / 127), out = x ? fadeNode(x, g, t, bus) : bus;
+  const t = acTime(perf); if (t !== null) guideNote(t, n, secs, kind, vol, x, g, bus);
+}
+function guideNote(t, n, secs, kind, vol, x, g, to) {   // t: audio time
+  if (cfg.vGuide <= 0) return;
+  const f = 440 * Math.pow(2, (n.p - 69) / 12), v = .22 * cfg.vGuide * vol * (.3 + .7 * n.v / 127), out = x ? fadeNode(x, g, t, to) : to;
   if (kind === "bass") tone(t, "sawtooth", f, v, .004, secs, .06, Math.min(900, f * 6), out);
   else if (kind === "pluck") tone(t, "triangle", f, v * 1.4, .002, .02, .35, 0, out);
   else if (kind === "pad") tone(t, "sawtooth", f, v * .6, .12, secs, .4, 1400, out);
@@ -1574,7 +1580,7 @@ document.querySelectorAll("[data-lat]").forEach(b => b.onclick = () => { cfg.lat
 
 /* projects sheet */
 function projects() {
-  $("pname").value = S.name; $("exAud").checked = cfg.exAudio !== false; $("exlp").hidden = !cfg.loops; const l = $("plist"); l.textContent = "";
+  $("pname").value = S.name; $("exAud").checked = cfg.exAudio !== false; $("exlp").hidden = !cfg.loops; songSheet(); const l = $("plist"); l.textContent = "";
   lsGet("sketch.index.v1", []).forEach(p => {
     const r = document.createElement("div"), o = document.createElement("button"), x = document.createElement("button"); o.className = "open1" + (p.id === S.id ? " on" : ""); o.textContent = `${p.name}, ${new Date(p.ts).toLocaleDateString()}`; x.textContent = "Delete"; x.className = "danger";
     o.onclick = () => { if (p.id === S.id) return; try { useProject(sanitize(lsGet("sketch.p." + p.id, null))); projects(); } catch (e) { toast("This project could not be read."); } };
@@ -1670,6 +1676,72 @@ $("exAud").onchange = () => { cfg.exAudio = $("exAud").checked; saveCfg(); };
 $("exDaw").onclick = () => download(dawproject(), S.name + ".dawproject", "application/octet-stream"); $("exMid").onclick = () => download(midiFile(), S.name + ".mid", "audio/midi");
 $("exJson").onclick = () => download(utf(clean()), S.name + ".sketch.json", "application/json"); $("imJson").onclick = () => $("file").click();
 $("file").onchange = async () => { const f = $("file").files[0]; $("file").value = ""; if (!f) return; try { const p = sanitize(JSON.parse(await f.text())); if (lsGet("sketch.index.v1", []).some(q => q.id === p.id)) { p.id = uid(); p.name = (p.name + " (file)").slice(0, 60); } useProject(p); projects(); } catch (e) { toast("This is not a Sketchpad project file."); } };
+
+/* ===== song export ===== */
+// Mixes all audible tracks from beat a to beat b faster than real time. ring: with the tails after the end, guide: with the guide sounds of tracks without audio.
+async function mixSong(a, b, ring, guide) {
+  const used = S.tracks.filter(audible).flatMap(t => (cfg.loops ? t.vs.map((_, v) => ver(t, v)) : [t])).filter(playsTake).map(t => takes.get(au(t).id).sampleRate), sr = used[0] === 48000 ? 48000 : 44100;
+  const spb = 60 / S.bpm, len = Math.round((b - a) * spb * sr), off = new OfflineAudioContext(2, len + (ring ? 7 * sr : 0), sr), out = off.createGain(), at = g => (g - a) * spb, live = ac;
+  out.connect(off.destination); ac = off;          // tone() and fadeNode() build in ac. Put back below, before anything else can run
+  try {
+    for (const tr of S.tracks) {
+      if (!audible(tr)) continue;
+      for (const q of cfg.loops ? passes(tr, a, b, b, true) : [{ o: 0, lo: a, hi: b, end: b, v: tr.av }]) {
+        const t = ver(tr, q.v), x = cfg.loops ? q : null;
+        if (playsTake(t)) {
+          const k = cfg.loops ? q.k : t.audio.a, last = cfg.loops ? q.o + lpOf(t)[1] : t.audio.b, from = Math.max(a, k), cut = Math.min(cfg.loops && q.cut !== null ? q.cut : Infinity, last > b + 1e-6 ? b : Infinity), skip = (from - k) * spb, buf = takes.get(au(t).id);
+          if (from >= b || skip >= buf.duration) continue;
+          const src = ac.createBufferSource(), f = ac.createGain(), g = ac.createGain(), s = at(from); src.buffer = buf; g.gain.value = t.vol; f.gain.setValueAtTime(skip > 0 ? 0 : 1, s); if (skip > 0) f.gain.linearRampToValueAtTime(1, s + .004);
+          src.connect(f).connect(g).connect(x ? fadeNode(x, from, s, out) : out); src.start(s, skip); if (cut < Infinity) { f.gain.setTargetAtTime(0, at(cut), .008); src.stop(at(cut) + .06); }
+        } else if (guide) for (const n of t.notes) {
+          if (n.t >= q.hi || n.t < q.lo && (n.t + n.d <= q.lo + .1 || cfg.loops && n.t < lpOf(t)[0])) continue;      // a note that began before is heard from here on
+          const g = Math.max(n.t, q.lo); guideNote(at(g + q.o), n, (Math.min(n.t + n.d, q.end) - g) * spb, t.guide, Math.min(t.vol, 1.5), x, g + q.o, out);
+        }
+      }
+    }
+  } finally { ac = live; }
+  const buf = await off.startRendering(), ch = [buf.getChannelData(0), buf.getChannelData(1)]; let pk = 0, end = len;
+  for (const c of ch) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > pk) pk = v; }
+  if (!pk) throw new Error("Nothing is heard in these bars.");
+  if (ring) for (const c of ch) { let i = c.length - 1; while (i >= end && Math.abs(c[i]) < pk * .0005) i--; end = Math.max(end, i + 1); }
+  const res = new AudioBuffer({ length: end, numberOfChannels: 2, sampleRate: sr }), fade = Math.round(.005 * sr);
+  ch.forEach((c, j) => { const y = res.getChannelData(j); y.set(c.subarray(0, end)); for (let i = 0; i < fade && i < end; i++) y[end - 1 - i] *= i / fade; });
+  return { buf: res, k: .891 / pk };               // the loudest point at -1 dB
+}
+// 256 kbit/s. The encoder is a file of its own (lamejs, LGPL) and runs in a worker
+function mp3(b, k, show) {
+  const code = `onmessage=e=>{const{url,l,r,sr}=e.data;try{importScripts(url);const m=new lamejs.Mp3Encoder(2,sr,256),o=[],N=1152,put=x=>{if(x.length)o.push(new Uint8Array(x))};for(let i=0,c=0;i<l.length;i+=N){put(m.encodeBuffer(l.subarray(i,i+N),r.subarray(i,i+N)));if(++c%200===0)postMessage({p:i/l.length})}put(m.flush());postMessage({o})}catch(x){postMessage({err:String(x&&x.message||x)})}}`;
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(new Blob([code], { type: "text/javascript" })), w = new Worker(u), end = () => { w.terminate(); URL.revokeObjectURL(u); }, pcm = c => Int16Array.from(b.getChannelData(c), x => clamp(Math.round(x * k * 32767), -32768, 32767)), l = pcm(0), r = pcm(1);
+    w.onmessage = e => { const d = e.data; if (d.p !== undefined) show(d.p); else { end(); if (d.err) no(new Error("MP3 did not work: " + d.err)); else { const f = new Uint8Array(d.o.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of d.o) { f.set(x, i); i += x.length; } ok(f); } } };
+    w.onerror = () => { end(); no(new Error("The MP3 encoder did not load.")); };
+    w.postMessage({ url: new URL("lamejs/lamejs.iife.js", location.href).href, l, r, sr: b.sampleRate }, [l.buffer, r.buffer]);
+  });
+}
+let song = null, songJob = 0;
+// The tracks that would not sound as recorded in the export
+function songNote() {
+  const l = S.tracks.filter(audible).map(t => [t.name, cfg.loops ? usedV(t).map(v => ver(t, v)) : [t].filter(t => t.notes.length)]), names = f => l.filter(([, c]) => c.some(f)).map(([n]) => n).join(", "), none = names(t => !playsTake(t)), old = names(t => playsTake(t) && takeState(t) === "old");
+  $("sgGw").hidden = !none; $("sgmsg").textContent = [none && `No fitting audio: ${none}.`, old && `Changed since the recording: ${old}.`, "Volume, mute, solo and fades are as you hear them. The loudest point is set to −1 dB."].filter(Boolean).join(" ");
+}
+function songReset() { songJob++; song = null; $("sgSave").hidden = true; $("sgGo").hidden = false; $("sgGo").disabled = false; $("sgGo").textContent = "Create file"; songNote(); }
+function songSheet() {
+  const end = cfg.loops ? loopTotal() : Math.min(songLen(), Math.max(S.sig, ...S.tracks.filter(audible).flatMap(t => t.notes.map(n => n.t + n.d)))); $("sgA").value = 1; $("sgB").value = Math.ceil(end / S.sig - 1e-6); $("sgF").value = cfg.songFmt === "mp3" ? "mp3" : "wav"; $("sgT").checked = cfg.songRing !== false; $("sgG").checked = cfg.songGuide !== false; songReset();
+}
+for (const id of ["sgA", "sgB", "sgF", "sgT", "sgG"]) $(id).addEventListener("change", () => { cfg.songFmt = $("sgF").value; cfg.songRing = $("sgT").checked; cfg.songGuide = $("sgG").checked; saveCfg(); songReset(); });
+$("sgGo").onclick = async () => {
+  if (printing || !noRec()) return;
+  const max = cfg.loops ? 9999 : S.bars, x = clamp(Math.round(+$("sgA").value) || 1, 1, max), y = clamp(Math.round(+$("sgB").value) || x, x, max), fmt = $("sgF").value; $("sgA").value = x; $("sgB").value = y;
+  if ((y - x + 1) * S.sig * 60 / S.bpm > 900) { $("sgmsg").textContent = "Please choose at most 15 minutes."; return; }
+  const job = ++songJob, go = $("sgGo"), show = s => { if (job === songJob) go.textContent = s; }; go.disabled = true; show("Mixing …");
+  try {
+    await loadTakes(); const m = await mixSong((x - 1) * S.sig, y * S.sig, $("sgT").checked, $("sgG").checked); if (job !== songJob) return;
+    if (fmt === "mp3") show("MP3 0 %"); const data = fmt === "mp3" ? await mp3(m.buf, m.k, p => show(`MP3 ${Math.round(p * 100)} %`)) : wav24(m.buf, m.k); if (job !== songJob) return;
+    song = [data, `${S.name} - Bars ${x}-${y}.${fmt}`, fmt === "mp3" ? "audio/mpeg" : "audio/wav"]; const s = Math.round(m.buf.duration); go.hidden = true;
+    $("sgSave").hidden = false; $("sgSave").textContent = `Save ${fmt.toUpperCase()} (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}, ${(data.length / 1e6).toFixed(1)} MB)`;
+  } catch (e) { if (job === songJob) { songReset(); $("sgmsg").textContent = e.message || String(e); } }
+};
+$("sgSave").onclick = () => { if (song) download(...song); };        // a second tap, as sharing needs a fresh one
 
 /* ===== start ===== */
 let lock = null;

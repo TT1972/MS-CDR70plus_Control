@@ -120,6 +120,10 @@ This guide speaks of the MiniFreak, but any synth with USB MIDI can take its pla
 
 ## Projects and export
 Tap the project name.
+- **Export the song as audio**: mixes all tracks into one file, without playing them. Choose the first and last bar and WAV (24 bit) or MP3 (256 kbit/s), tap “Create file”, then “Save”. In the Loops view it follows the blocks, in the sketch view version A.
+  - Volume, mute, solo and fades are as you hear them. The loudest point is set to −1 dB.
+  - Only recorded audio contains the real sound. Tracks without fitting audio use the guide sound or are left out. Use “Make all audio” first; the sheet names the tracks that are missing or have changed.
+  - “Let the last notes ring out” adds the tail after the last bar. Turn it off for a file of exactly this length, for example for a loop. Use WAV for that, as MP3 adds a short silence.
 - **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.
 - **MIDI file**: for any other DAW.
 - From the Loops view, the DAWproject contains every block as a clip at its place, looped at the length of its version. Audio of repeated blocks is cut to exactly one pass, with its tail laid over the beginning; in a block that plays once, the tail rings on behind it. The MIDI file contains the repetitions written out. A block with fades is exported as one piece of audio with clip fades that can be changed. The note clips and the MIDI file have no fades. Both files end with the last block. With blocks without end they run until all of these loops start together again, usually at most 64 bars.
