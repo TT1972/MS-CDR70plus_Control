@@ -26,7 +26,7 @@ A typical way to work:
 - **M** mutes, **S** plays only this track. “+ Track” adds one.
 - **Order:** hold a track in the list until it lifts, then drag it to its new place. This works in both views.
 - **Delete:** tap “Sound”, then “Delete track”. Undo brings it back.
-- **Sound** holds the name, the MiniFreak preset number, the MS-70CDR+ patch number and the guide sound. Selecting the track recalls preset and patch. Only the numbers are kept here, so store the sounds on the devices first.
+- **Sound** holds the name, the MiniFreak preset number, the MS-70CDR+ patch number and the guide sound. Selecting the track recalls preset and patch. Only the numbers are kept here, so store the sounds on the devices first. “Use current” takes the number the synth last reported. It only does so when its preset changes, so after opening the app, go to another preset and back once.
 - Without a patch number, all pedal effects are switched off and come back exactly as they were when you select a track with a patch. To prevent that, tick “Leave the pedal as it is”.
 
 ## Recording and playback
