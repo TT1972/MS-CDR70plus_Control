@@ -154,7 +154,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v37</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v38</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -201,7 +201,7 @@
   <div class="shead"><h2>Track</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="tname">Name</label><input type="text" id="tname" maxlength="40" autocomplete="off"></div>
   <div class="fld"><label class="lb" for="mfnum"><span data-syn>MiniFreak</span> <span id="mfmax"></span></label><div class="r" id="mfrow"><button data-mf="-1">−</button><input type="number" id="mfnum" min="1" max="512" inputmode="numeric" placeholder="none"><button data-mf="1">+</button><button id="mfuse"></button><button id="mfclr">Clear</button></div>
-    <p id="synpr"></p></div>
+    <p id="mfnone"></p><p id="synpr"></p></div>
   <div class="fld"><label class="lb" for="zmnum">MS-70CDR+ patch (1–<span id="zmmax">100</span>)</label><div class="r"><button data-zm="-1">−</button><input type="number" id="zmnum" min="1" max="100" inputmode="numeric" placeholder="none"><button data-zm="1">+</button><button id="zmuse"></button><button id="zmclr">Clear</button></div><p id="zmname"></p><label class="chk" id="keepw"><input type="checkbox" id="keep"> Leave the pedal as it is</label></div>
   <div class="fld"><label class="lb" for="guide">Guide sound, heard while another track is selected</label><div class="r"><select id="guide"><option value="keys">Keys</option><option value="bass">Bass</option><option value="pluck">Pluck</option><option value="pad">Pad</option></select></div></div>
   <div class="fld"><div class="r"><button id="tdup">Duplicate track</button><button id="tclrc">Clear controllers</button><button id="tclrn" class="danger">Clear notes</button><button id="tdel" class="danger">Delete track</button></div></div>
@@ -405,7 +405,12 @@ function useProject(p) {
 
 /* ===== MIDI ===== */
 let midi = null, mfOut = null, mfIn = null, zmOut = null, zmIn = null;
-let bankIn = [0, 0], mfNow = null;                       // last preset the synth reported or was sent
+let bankIn = [0, 0], mfNow = null, mfSure = false;       // last preset the synth reported or was sent
+// Kept per synth over a reload or a change of the template, as a synth reports its preset only when it changes. mfSure: known since then
+const seen = (() => { try { return JSON.parse(sessionStorage.getItem("sketch.preset")) || {}; } catch (e) { return {}; } })();
+function known(n) { mfNow = n; mfSure = n !== null; seen[synthId()] = n; try { sessionStorage.setItem("sketch.preset", JSON.stringify(seen)); } catch (e) {} }
+function lastSeen() { const n = seen[synthId()]; mfNow = Number.isInteger(n) && n < syn().num ? n : null; mfSure = false; }
+lastSeen();
 const Z = { id: null, per: 10, num: 100, bank: 0, prog: null, name: "", t: 0, fx: null, dry: null, want: false };   // fx: effects that are on, dry: effects switched off by us
 const each = (m, f) => m && m.forEach(p => { if (p.state !== "disconnected") f(p); });
 async function connect() {
@@ -466,7 +471,7 @@ function sendPreset(n) {
   const y = syn(); if (n >= y.num) return;          // a number stored for another synth
   if (y.bank === "msb") send(mfOut, [0xB0 | ch(), 0, n >> 7]); else if (y.bank === "both") send(mfOut, [0xB0 | ch(), 0, 0]);
   if (y.bank === "lsb" || y.bank === "both") send(mfOut, [0xB0 | ch(), 0x20, n >> 7]);
-  send(mfOut, [0xC0 | ch(), n & 127]); mfNow = n;
+  send(mfOut, [0xC0 | ch(), n & 127]); known(n);
 }
 function sendPatch(slot) {
   if (Z.id === null) return;
@@ -488,7 +493,7 @@ function pedal(t, dry) {
 }
 function recall(dry) {
   if (!cfg.recall || !midi) return; const t = cur();
-  if (t.mf !== null && t.mf !== mfNow) sendPreset(t.mf);
+  if (t.mf !== null && (t.mf !== mfNow || !mfSure)) sendPreset(t.mf);
   pedal(t, dry);
 }
 const zoom = b => send(zmOut, [0xF0, 0x52, 0, Z.id, ...b, 0xF7]);
@@ -848,7 +853,7 @@ function onKeys(ev) {
   if (mfOut && mfIn && mfIn.name !== mfOut.name && st !== 0xC0) send(mfOut, [st | ch(), ...d.slice(1)]);
   if (st === 0xB0 && d[1] === 0) { bankIn[0] = d[2]; return; }
   if (st === 0xB0 && d[1] === 0x20) { bankIn[1] = d[2]; return; }
-  if (st === 0xC0) { const y = syn(), [m, l] = bankIn, n = { pc: 0, msb: m, lsb: l, both: m * 128 + l }[y.bank] * 128 + d[1]; mfNow = n < y.num ? n : null; heads(); tracks(); return; }
+  if (st === 0xC0) { const y = syn(), [m, l] = bankIn, n = { pc: 0, msb: m, lsb: l, both: m * 128 + l }[y.bank] * 128 + d[1]; known(n < y.num ? n : null); heads(); tracks(); return; }
   const on = st === 0x90 && d[2] > 0;
   if (cal && on) cal(t);
   if (on) { held.add(d[1]); need = true; } else if (st === 0x80 || st === 0x90) { held.delete(d[1]); need = true; }
@@ -1467,7 +1472,7 @@ $("bars").onchange = () => setLen(+$("bars").value, S.sig); document.querySelect
 /* track sheet */
 function trackSheet() {
   const t = cur(), z = zslot(); if (document.activeElement !== $("tname")) $("tname").value = t.name; $("mfnum").value = t.mf === null ? "" : t.mf + 1; $("zmnum").value = t.zm ? t.zm.slot + 1 : ""; $("zmnum").max = Z.num; $("zmmax").textContent = Z.num; $("guide").value = t.guide;
-  $("mfuse").textContent = mfNow === null ? "Use current" : `Use current (${mfNow + 1})`; $("mfuse").disabled = mfNow === null; $("zmuse").textContent = z === null ? "Use current" : `Use current (${z + 1}${Z.name ? " " + Z.name : ""})`; $("zmuse").disabled = z === null;
+  $("mfuse").textContent = mfNow === null ? "Use current" : `Use current (${mfNow + 1})`; $("mfuse").disabled = mfNow === null; $("mfnone").hidden = mfNow !== null || !syn().num; $("mfnone").textContent = `“Use current” is empty until the ${syn().name} reports a preset. Go to another preset there and back.`; $("zmuse").textContent = z === null ? "Use current" : `Use current (${z + 1}${Z.name ? " " + Z.name : ""})`; $("zmuse").disabled = z === null;
   $("keepw").hidden = !!t.zm; $("keep").checked = t.keep;
   $("zmname").textContent = t.zm ? (t.zm.name ? "Stored: " + t.zm.name + ". " : "") + "Edits that are not stored on the pedal are not kept." : t.keep ? "No patch stored. The pedal keeps its current sound." : "No patch stored. All effects are switched off when you select this track. Auto Save must be off on the pedal, otherwise it stores the patch that way.";
 }
@@ -1479,8 +1484,8 @@ function labels() {
   $("syncl").textContent = y.follow || `Set the ${y.name} to external clock via USB.`; $("own").hidden = synthId() !== "other";
   if (synthId() === "other") { $("ownName").value = y.name; $("ownNum").value = y.num; $("ownNum").max = y.bank === "pc" ? 128 : 16384; $("ownBank").value = y.bank; }
 }
-function newSynth() { saveCfg(); mfNow = null; bankIn = [0, 0]; labels(); if (midi) ports(); tracks(); mfTempo(); }
-function setMf(n) { cur().mf = n === null || !Number.isFinite(n) ? null : clamp(Math.round(n), 0, syn().num - 1); if (cur().mf !== null && cur().mf !== mfNow) sendPreset(cur().mf); changed(); tracks(); trackSheet(); }
+function newSynth() { saveCfg(); lastSeen(); bankIn = [0, 0]; labels(); if (midi) ports(); tracks(); mfTempo(); }
+function setMf(n) { cur().mf = n === null || !Number.isFinite(n) ? null : clamp(Math.round(n), 0, syn().num - 1); if (cur().mf !== null && (cur().mf !== mfNow || !mfSure)) sendPreset(cur().mf); changed(); tracks(); trackSheet(); }
 function setZm(n, keep) { const t = cur(); if (n === null || !Number.isFinite(n)) t.zm = null; else { n = clamp(Math.round(n), 0, Z.num - 1); t.zm = { slot: n, name: keep ? Z.name : "" }; } if (t.zm || midi) pedal(t, true); changed(); tracks(); trackSheet(); }
 $("tname").onchange = () => { const v = $("tname").value.trim(); if (v) { cur().name = v; changed(); tracks(); } };
 const numOr = id => $(id).value === "" ? null : +$(id).value - 1;
