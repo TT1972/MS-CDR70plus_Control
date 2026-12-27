@@ -191,7 +191,7 @@
 <div class="overlay" id="ovTempo"><div class="sheet">
   <div class="shead"><h2>Tempo and length</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="bpm">Tempo (BPM)</label><div class="r"><button data-bpm="-1">−</button><input type="number" id="bpm" min="30" max="240" step="0.1" inputmode="decimal"><button data-bpm="1">+</button><button id="tap">Tap</button></div></div>
-  <div class="fld"><span class="lb" data-syn>MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> <span data-syn>MiniFreak</span> follows this tempo</label><p>Sends MIDI clock all the time, also while stopped. <span id="syncl"></span> <b id="mfrep"></b></p>
+  <div class="fld"><span class="lb" data-syn>MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> <span><span data-syn>MiniFreak</span> follows this tempo</span></label><p>Sends MIDI clock all the time, also while stopped. <span id="syncl"></span> <b id="mfrep"></b></p>
     <div class="r" style="margin-top:10px"><button id="mftempo"></button></div><p id="mfthint"></p></div>
   <div class="fld"><label class="lb" for="bars">Length (bars)</label><div class="r"><button data-bars="-1">−</button><input type="number" id="bars" min="1" max="256" inputmode="numeric"><button data-bars="1">+</button></div><p>With Loop off, recording extends the length automatically.</p></div>
   <div class="fld"><label class="lb" for="sig">Beats per bar</label><div class="r"><select id="sig"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div></div>
