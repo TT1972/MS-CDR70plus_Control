@@ -110,6 +110,14 @@ A track can have versions A, B, … of its loop, each with its own notes, length
 - The sketch view only knows version A.
 - Projects from before version 31 are taken over with the same order of versions.
 
+## Other synths
+This guide speaks of the MiniFreak, but any synth with USB MIDI can take its place. Choose it under Settings > **Synth**; its name then appears in the app.
+- **Behringer MS-1 MKII**: its manual lists no Program Change, so the app cannot recall its sounds and hides the preset field. Record a track as audio before you change the sound. Set the same MIDI channel on the synth and in the app, and its clock source to USB or AUTO if it should follow the tempo.
+- **Other synth**: enter the name, the number of presets (0 without Program Change) and how banks above 128 presets are selected: Program Change only, CC 0, CC 32, or both. The MIDI chart in the manual of the synth shows this. Presets are counted from 1.
+- If the port is not found by its name, the app takes the first one that does not belong to a Zoom device. Check **Synth output** and **Keyboard input** in the settings.
+- Preset numbers of a project are kept when you change the synth, but not sent if the new one has fewer presets.
+- To add a template, copy an entry of `SYNTHS` in `index.html`. Only the MiniFreak has been tested with the real device.
+
 ## Projects and export
 Tap the project name.
 - **DAWproject**: tracks, notes, controllers, tempo, and the audio recordings as extra tracks (WAV) with their volume, up to +6 dB. Bitwig Studio 5.0.9 or later opens it.

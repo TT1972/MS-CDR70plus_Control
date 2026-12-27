@@ -121,7 +121,7 @@
   <button id="undo" aria-label="Undo">↶</button>
   <button id="redo" aria-label="Redo">↷</button>
   <button id="proj"></button>
-  <div id="dots"><span id="dMF">MiniFreak</span></div>
+  <div id="dots"><span id="dMF" data-syn>MiniFreak</span></div>
   <button id="fxapp" aria-label="Open the MS-70 pedal app"><span id="dZM">MS-70 ›</span></button>
   <button id="set">Settings</button>
 </div>
@@ -154,14 +154,14 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v36</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v37</span></div>
 </div>
 <div id="msg" role="status"></div>
 
 <div class="overlay" id="ovAudio"><div class="sheet">
   <div class="shead"><h2 id="auh">Audio</h2><button data-close>Done</button></div>
   <div class="fld"><p id="aust" style="margin-top:0"></p><div class="r" style="margin-top:10px"><button class="go" id="aurec">Record this track</button><button id="auall"></button><button id="audel" class="danger">Delete audio</button></div>
-    <p>The MiniFreak plays the track with its stored sound, the app records it. You then hear this recording while another track is selected.</p></div>
+    <p>The <span data-syn>MiniFreak</span> plays the track with its <span id="synsnd">stored</span> sound, the app records it. You then hear this recording while another track is selected.</p></div>
   <label class="chk" id="auusew"><input type="checkbox" id="auuse"> Play the audio also while this track is selected</label>
   <div class="fld" style="margin-top:10px"><label class="lb" for="auvol">Volume of the recording: <span id="auvolt"></span></label><input type="range" id="auvol" min="-30" max="18" step="0.5" style="width:100%"><p id="aulev"></p></div>
   <div class="fld" id="auwavs"><span class="lb">Save as WAV file</span><div class="r" id="auwav"></div><p>The recording with its tail, at the level it came in, without the volume above. The sound is part of the file name.</p></div>
@@ -172,7 +172,7 @@
 <div class="overlay" id="ovMix"><div class="sheet">
   <div class="shead"><h2>Mixer</h2><span class="r" style="display:flex;gap:8px"><button class="go" id="mxplay">Play / Stop</button><button data-close>Done</button></span></div>
   <div id="mxl"></div>
-  <div class="fld"><p>Double tap a fader for 0 dB. The selected track plays on the MiniFreak, set its volume there or on the audio interface. Guide sounds go up to +3.5 dB.</p></div>
+  <div class="fld"><p>Double tap a fader for 0 dB. The selected track plays on the <span data-syn>MiniFreak</span>, set its volume there or on the audio interface. Guide sounds go up to +3.5 dB.</p></div>
 </div></div>
 
 <div class="overlay" id="ovPrint" style="z-index:15"><div class="sheet" style="width:min(420px,100%)">
@@ -191,7 +191,7 @@
 <div class="overlay" id="ovTempo"><div class="sheet">
   <div class="shead"><h2>Tempo and length</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="bpm">Tempo (BPM)</label><div class="r"><button data-bpm="-1">−</button><input type="number" id="bpm" min="30" max="240" step="0.1" inputmode="decimal"><button data-bpm="1">+</button><button id="tap">Tap</button></div></div>
-  <div class="fld"><span class="lb">MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> MiniFreak follows this tempo</label><p>Sends MIDI clock all the time, also while stopped. On the MiniFreak, set Utility &gt; Sync &gt; Clock Source to USB or Auto. <b id="mfrep"></b> If its sequencer or arpeggiator starts by itself, turn off Transport Receive there.</p>
+  <div class="fld"><span class="lb" data-syn>MiniFreak</span><label class="chk"><input type="checkbox" id="sClock"> <span><span data-syn>MiniFreak</span> follows this tempo</span></label><p>Sends MIDI clock all the time, also while stopped. <span id="syncl"></span> <b id="mfrep"></b></p>
     <div class="r" style="margin-top:10px"><button id="mftempo"></button></div><p id="mfthint"></p></div>
   <div class="fld"><label class="lb" for="bars">Length (bars)</label><div class="r"><button data-bars="-1">−</button><input type="number" id="bars" min="1" max="256" inputmode="numeric"><button data-bars="1">+</button></div><p>With Loop off, recording extends the length automatically.</p></div>
   <div class="fld"><label class="lb" for="sig">Beats per bar</label><div class="r"><select id="sig"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div></div>
@@ -200,8 +200,8 @@
 <div class="overlay" id="ovTrack"><div class="sheet">
   <div class="shead"><h2>Track</h2><button data-close>Done</button></div>
   <div class="fld"><label class="lb" for="tname">Name</label><input type="text" id="tname" maxlength="40" autocomplete="off"></div>
-  <div class="fld"><label class="lb" for="mfnum">MiniFreak preset (1–512)</label><div class="r"><button data-mf="-1">−</button><input type="number" id="mfnum" min="1" max="512" inputmode="numeric" placeholder="none"><button data-mf="1">+</button><button id="mfuse"></button><button id="mfclr">Clear</button></div>
-    <p>Save your sound to a preset on the MiniFreak first. Only the preset number is stored here. On the MiniFreak, Utility &gt; MIDI &gt; Program Change must be on.</p></div>
+  <div class="fld"><label class="lb" for="mfnum"><span data-syn>MiniFreak</span> <span id="mfmax"></span></label><div class="r" id="mfrow"><button data-mf="-1">−</button><input type="number" id="mfnum" min="1" max="512" inputmode="numeric" placeholder="none"><button data-mf="1">+</button><button id="mfuse"></button><button id="mfclr">Clear</button></div>
+    <p id="synpr"></p></div>
   <div class="fld"><label class="lb" for="zmnum">MS-70CDR+ patch (1–<span id="zmmax">100</span>)</label><div class="r"><button data-zm="-1">−</button><input type="number" id="zmnum" min="1" max="100" inputmode="numeric" placeholder="none"><button data-zm="1">+</button><button id="zmuse"></button><button id="zmclr">Clear</button></div><p id="zmname"></p><label class="chk" id="keepw"><input type="checkbox" id="keep"> Leave the pedal as it is</label></div>
   <div class="fld"><label class="lb" for="guide">Guide sound, heard while another track is selected</label><div class="r"><select id="guide"><option value="keys">Keys</option><option value="bass">Bass</option><option value="pluck">Pluck</option><option value="pad">Pad</option></select></div></div>
   <div class="fld"><div class="r"><button id="tdup">Duplicate track</button><button id="tclrc">Clear controllers</button><button id="tclrn" class="danger">Clear notes</button><button id="tdel" class="danger">Delete track</button></div></div>
@@ -218,6 +218,10 @@
 <div class="overlay" id="ovSet"><div class="sheet">
   <div class="shead"><h2>Settings</h2><button data-close>Done</button></div>
   <div class="fld"><span class="lb">MIDI</span><button id="connect">Connect MIDI</button><p id="midimsg"></p></div>
+  <div class="fld"><label class="lb" for="selSyn">Synth</label><div class="r"><select id="selSyn"></select></div>
+    <div id="own" hidden><div class="r" style="margin-top:8px"><input type="text" id="ownName" maxlength="20" autocomplete="off" aria-label="Name of the synth"><label for="ownNum">Presets</label><input type="number" id="ownNum" min="0" max="16384" inputmode="numeric"></div>
+      <div class="r" style="margin-top:8px"><label for="ownBank">Bank change</label><select id="ownBank"><option value="pc">None, Program Change only</option><option value="msb">CC 0</option><option value="lsb">CC 32</option><option value="both">CC 0 and CC 32</option></select></div>
+      <p>The MIDI chart in the manual of your synth shows which one it uses. Enter 0 presets if it does not receive Program Change.</p></div></div>
   <div class="fld"><label class="lb" for="selOut">Synth output</label><div class="r"><select id="selOut"></select><select id="chan" aria-label="MIDI channel"></select></div></div>
   <div class="fld"><label class="lb" for="selIn">Keyboard input</label><div class="r"><select id="selIn"></select></div></div>
   <div class="fld"><label class="lb" for="recq">Quantize while recording</label><div class="r"><select id="recq"></select></div></div>
@@ -227,7 +231,7 @@
   <label class="chk"><input type="checkbox" id="sDirect"> Send notes at the last moment (only if the timing is off)</label>
   <div class="fld" style="margin-top:10px"><label class="lb" for="vClick">Click volume</label><input type="range" id="vClick" min="0" max="1" step="0.01" style="width:100%"></div>
   <div class="fld"><label class="lb" for="vGuide">Guide volume</label><input type="range" id="vGuide" min="0" max="1" step="0.01" style="width:100%"></div>
-  <div class="fld"><span class="lb">Click and guide delay: <span id="latv"></span></span><div class="r"><button data-lat="-5">−5 ms</button><button data-lat="5">+5 ms</button><button id="lata">Automatic</button><button id="latc">Calibrate</button></div><p id="latmsg">If the click sounds late against the MiniFreak, raise the value. Calibrate measures it while you play along.</p></div>
+  <div class="fld"><span class="lb">Click and guide delay: <span id="latv"></span></span><div class="r"><button data-lat="-5">−5 ms</button><button data-lat="5">+5 ms</button><button id="lata">Automatic</button><button id="latc">Calibrate</button></div><p id="latmsg">If the click sounds late against the <span data-syn>MiniFreak</span>, raise the value. Calibrate measures it while you play along.</p></div>
 </div></div>
 
 <div class="overlay" id="ovVer"><div class="sheet">
@@ -237,7 +241,7 @@
     <div class="fld"><span class="lb">Add behind it</span><div class="r"><button id="vcopy">Same again</button><button id="vnew">New version</button><button id="vempty">Empty version</button></div><p id="vhint"></p></div>
     <div class="fld"><label class="lb" for="fi">Fade in: <span id="fiv"></span></label><div class="r"><button data-fi="-0.125" aria-label="Shorter fade in">−</button><input type="range" id="fi" min="0" step="1"><button data-fi="0.125" aria-label="Longer fade in">+</button></div>
     <div id="fow" style="margin-top:10px"><label class="lb" for="fo">Fade out: <span id="fov"></span></label><div class="r"><button data-fo="-0.125" aria-label="Shorter fade out">−</button><input type="range" id="fo" min="0" step="1"><button data-fo="0.125" aria-label="Longer fade out">+</button></div></div>
-    <p>For audio and the guide sound. Notes that play live on the MiniFreak are not faded.</p></div></div>
+    <p>For audio and the guide sound. Notes that play live on the <span data-syn>MiniFreak</span> are not faded.</p></div></div>
   <div class="fld" id="vgap"><span class="lb">Place here</span><div class="r"><span class="r" id="vput"></span><button id="vput0">Empty version</button></div><p>It plays once. Drag its white grip to repeat it.</p></div>
   <div class="fld" id="vswf"><span class="lb">Play here instead</span><div class="r" id="vsw"></div></div>
   <div class="fld"><div class="r"><button id="vend">Repeat without end</button><button id="vrem" class="danger">Delete block</button><button id="vdel" class="danger"></button></div></div>
@@ -267,7 +271,23 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JS
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Could not save. Storage may be full, so save a project file now.", 6000); return false; } }
 
 /* ===== state ===== */
-const cfg = Object.assign({ out: "", inp: "", ch: 0, recq: 0, count: true, recall: true, clock: false, direct: false, stopBar: false, vClick: .6, vGuide: .5, lat: null, grid: 5, strength: 1, click: true, ghosts: true, last: "", inLat: 64, inDev: "", loops: false }, lsGet("sketch.settings.v1", {}));
+const cfg = Object.assign({ out: "", inp: "", ch: 0, recq: 0, count: true, recall: true, clock: false, direct: false, stopBar: false, vClick: .6, vGuide: .5, lat: null, grid: 5, strength: 1, click: true, ghosts: true, last: "", inLat: 64, inDev: "", loops: false, synth: "minifreak", own: null }, lsGet("sketch.settings.v1", {}));
+/* Synth templates. To add one, copy an entry. num: number of presets, 0 = no Program Change. bank: how presets above 128 are reached,
+   "pc" = not at all, "msb" = CC 0, "lsb" = CC 32, "both" = CC 0 and CC 32. port: part of the MIDI port name, short: label in the track list. */
+const SYNTHS = {
+  minifreak: { title: "Arturia MiniFreak", name: "MiniFreak", short: "MF", port: /mini\s?freak/i, num: 512, bank: "msb",
+    preset: "On the MiniFreak, Utility > MIDI > Program Change must be on.",
+    follow: "On the MiniFreak, set Utility > Sync > Clock Source to USB or Auto. If its sequencer or arpeggiator starts by itself, turn off Transport Receive there.",
+    lead: "turn on Utility > Sync > Clock Send on the MiniFreak" },
+  ms1mk2: { title: "Behringer MS-1 MKII", name: "MS-1 MKII", short: "MS-1", port: /\bMS-?1\b/i, num: 0, bank: "pc", follow: "On the MS-1, set the clock source to USB or AUTO." },
+  other: { title: "Other synth", name: "Synth", short: "Preset", port: null, num: 128, bank: "pc" }
+};
+const synthId = () => Object.hasOwn(SYNTHS, cfg.synth) ? cfg.synth : "minifreak";
+function syn() {
+  const y = SYNTHS[synthId()]; if (y !== SYNTHS.other) return y;
+  const o = cfg.own || {}, bank = ["pc", "msb", "lsb", "both"].includes(o.bank) ? o.bank : y.bank;
+  return { ...y, name: o.name || y.name, bank, num: Math.min(Number.isInteger(o.num) ? o.num : y.num, bank === "pc" ? 128 : 16384) };
+}
 const saveCfg = () => lsSet("sketch.settings.v1", cfg);
 let S, sel = new Set(), past = [], future = [], saveT, dirty = false;
 const newTrack = (n, i) => ({ id: uid(), name: n, color: COLORS[i % COLORS.length], notes: [], ctl: [], mf: null, zm: null, keep: false, mute: false, solo: false, guide: "keys", vol: 1, audio: null, useAudio: false, lp: null, la: null, vs: [null], av: 0, bl: [{ a: 0, d: null, v: 0 }] });   // from lp on only for the Loops view, see there
@@ -372,7 +392,7 @@ function sanitize(p) {
   q.tracks = p.tracks.map((t, i) => Object.assign(newTrack(String(t.name || "Track").slice(0, 40), i), {
     color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], mute: !!t.mute, solo: !!t.solo, keep: !!t.keep, vol: num(t.vol, 1, 0, 8), useAudio: !!t.useAudio, audio: take(t.audio), ...versions(t),
     guide: ["keys", "bass", "pluck", "pad"].includes(t.guide) ? t.guide : "keys",
-    mf: Number.isInteger(t.mf) && t.mf >= 0 && t.mf < 512 ? t.mf : null,
+    mf: Number.isInteger(t.mf) && t.mf >= 0 && t.mf < 16384 ? t.mf : null,
     zm: t.zm && Number.isInteger(t.zm.slot) && t.zm.slot >= 0 && t.zm.slot < 16384 ? { slot: t.zm.slot, name: String(t.zm.name || "").slice(0, 20) } : null
   }));
   q.cur = Math.round(num(p.cur, 0, 0, q.tracks.length - 1));
@@ -385,7 +405,7 @@ function useProject(p) {
 
 /* ===== MIDI ===== */
 let midi = null, mfOut = null, mfIn = null, zmOut = null, zmIn = null;
-let bankIn = 0, mfNow = null;                       // last preset the MiniFreak reported or was sent
+let bankIn = [0, 0], mfNow = null;                       // last preset the synth reported or was sent
 const Z = { id: null, per: 10, num: 100, bank: 0, prog: null, name: "", t: 0, fx: null, dry: null, want: false };   // fx: effects that are on, dry: effects switched off by us
 const each = (m, f) => m && m.forEach(p => { if (p.state !== "disconnected") f(p); });
 async function connect() {
@@ -396,8 +416,10 @@ async function connect() {
 }
 function ports() {
   const pick = (map, name, re) => { let a = null, b = null; each(map, p => { if (name && p.name === name && !a) a = p; if (re.test(p.name) && !b) b = p; }); return a || b; };
-  mfOut = pick(midi.outputs, cfg.out, /mini\s?freak/i);
-  const oldIn = mfIn, oldZ = zmIn; mfIn = pick(midi.inputs, cfg.inp, /mini\s?freak/i);
+  // A synth whose port name is unknown gets the first port that does not belong to Zoom
+  const find = (map, name) => pick(map, name, syn().port || /(?!)/) || (synthId() === "minifreak" ? null : pick(map, "", /^(?!.*zoom)/i));
+  mfOut = find(midi.outputs, cfg.out);
+  const oldIn = mfIn, oldZ = zmIn; mfIn = find(midi.inputs, cfg.inp);
   zmOut = pick(midi.outputs, "", /zoom ms/i); zmIn = pick(midi.inputs, "", /zoom ms/i);
   if (oldIn && oldIn !== mfIn && oldIn !== zmIn) oldIn.onmidimessage = null;
   if (mfIn) mfIn.onmidimessage = e => { tee(mfIn, e); onKeys(e); };
@@ -440,7 +462,12 @@ function synth(bytes, at) {
   if (!cfg.direct) { send(mfOut, bytes, Math.max(at, performance.now())); return; }
   const g = sendGen; wait(at - performance.now()).then(() => { if (g === sendGen) send(mfOut, bytes); });
 }
-function sendPreset(n) { send(mfOut, [0xB0 | ch(), 0, n >> 7]); send(mfOut, [0xC0 | ch(), n & 127]); mfNow = n; }
+function sendPreset(n) {
+  const y = syn(); if (n >= y.num) return;          // a number stored for another synth
+  if (y.bank === "msb") send(mfOut, [0xB0 | ch(), 0, n >> 7]); else if (y.bank === "both") send(mfOut, [0xB0 | ch(), 0, 0]);
+  if (y.bank === "lsb" || y.bank === "both") send(mfOut, [0xB0 | ch(), 0x20, n >> 7]);
+  send(mfOut, [0xC0 | ch(), n & 127]); mfNow = n;
+}
 function sendPatch(slot) {
   if (Z.id === null) return;
   Z.bank = Math.floor(slot / Z.per); Z.prog = slot % Z.per; Z.name = ""; fresh();
@@ -768,7 +795,7 @@ const nap = async ms => { const e = performance.now() + ms; while (performance.n
 function cancelPrint() { if (printing) { printing.cancel = true; stop(); } }
 async function printOne(label) {
   const t = cur(); if (!partOf(t).length) throw new Error(cfg.loops ? "This loop has no notes." : "This track has no notes.");
-  if (!mfOut) throw new Error("The MiniFreak is not connected.");
+  if (!mfOut) throw new Error(`The ${syn().name} is not connected.`);
   const [a, b] = cfg.loops ? lpOf(t) : [Math.floor(Math.min(...t.notes.map(n => n.t)) / S.sig + 1e-6) * S.sig, Math.min(songLen(), Math.ceil(Math.max(...t.notes.map(n => n.t + n.d)) / S.sig - 1e-6) * S.sig)], h = printOf(t), bpm = S.bpm;
   recall(true); $("prt").textContent = `Recording “${label}”`; $("prs").textContent = "Preparing the input …";
   const c = await capture(); let done = false;
@@ -798,7 +825,7 @@ async function printTracks(list) {
 async function measureInput() {
   if (printing) return; stop(); printing = {}; openO("ovPrint"); $("prt").textContent = "Measuring the input delay"; $("prs").textContent = "Eight short notes will play."; $("prb").style.width = $("prl").style.width = "0"; let c = null, msg = "";
   try {
-    if (!mfOut) throw new Error("The MiniFreak is not connected."); c = await capture(); const t0 = performance.now() + 400, N = 8, iv = 500, p = 84;
+    if (!mfOut) throw new Error(`The ${syn().name} is not connected.`); c = await capture(); const t0 = performance.now() + 400, N = 8, iv = 500, p = 84;
     for (let i = 0; i < N; i++) { while (performance.now() < t0 + i * iv - 120) await nap(15); synth([0x90 | ch(), p, 110], t0 + i * iv); synth([0x80 | ch(), p, 0], t0 + i * iv + 60); }
     await nap(iv + 250); await c.stop(); const x = maxAbs(c.R) > maxAbs(c.L) ? c.R : c.L, sr = c.sr, res = [], floor = maxAbs(x.subarray(Math.max(0, c.at(t0 - 300)), Math.max(0, c.at(t0 - 50))));
     for (let i = 0; i < N; i++) { const s0 = c.at(t0 + i * iv), w = x.subarray(Math.max(0, s0 - Math.round(.05 * sr)), s0 + Math.round(.3 * sr)), pk = maxAbs(w), thr = Math.max(pk * .2, floor * 3); if (pk < .003 || pk <= thr) continue; let k = 0; while (k < w.length && Math.abs(w[k]) <= thr) k++; if (k > .002 * sr) res.push((k - Math.min(s0, Math.round(.05 * sr))) / sr * 1000); }
@@ -819,8 +846,9 @@ function onKeys(ev) {
   if (d[0] === 0xF8) { if (clk.length && t - clk[clk.length - 1] > 300) clk = []; clk.push(t); if (clk.length > 97) clk.shift(); }
   if (d[0] >= 0xF0) return;
   if (mfOut && mfIn && mfIn.name !== mfOut.name && st !== 0xC0) send(mfOut, [st | ch(), ...d.slice(1)]);
-  if (st === 0xB0 && d[1] === 0) { bankIn = d[2]; return; }
-  if (st === 0xC0) { mfNow = bankIn * 128 + d[1]; heads(); tracks(); return; }
+  if (st === 0xB0 && d[1] === 0) { bankIn[0] = d[2]; return; }
+  if (st === 0xB0 && d[1] === 0x20) { bankIn[1] = d[2]; return; }
+  if (st === 0xC0) { const y = syn(), [m, l] = bankIn, n = { pc: 0, msb: m, lsb: l, both: m * 128 + l }[y.bank] * 128 + d[1]; mfNow = n < y.num ? n : null; heads(); tracks(); return; }
   const on = st === 0x90 && d[2] > 0;
   if (cal && on) cal(t);
   if (on) { held.add(d[1]); need = true; } else if (st === 0x80 || st === 0x90) { held.delete(d[1]); need = true; }
@@ -1192,7 +1220,7 @@ function top1() {
   $("click").classList.toggle("on", cfg.click); $("loop").classList.toggle("on", S.loop); $("looplen").textContent = loopText(); $("tempo").textContent = `${+S.bpm.toFixed(1)} BPM`; $("proj").textContent = S.name;
   const p0 = cfg.loops && led ? toLocal(E.start) : E.start; if (!E.on) $("pos").textContent = `${Math.floor(p0 / S.sig) + 1}.${Math.floor(p0 % S.sig) + 1}`;
 }
-const soundText = t => [t.mf !== null ? "MF " + (t.mf + 1) : "", t.zm ? "MS " + (t.zm.slot + 1) + (t.zm.name ? " " + t.zm.name : "") : t.keep ? "" : "Dry"].filter(Boolean).join(" · ") || "No sound stored";
+const soundText = t => [t.mf !== null && t.mf < syn().num ? syn().short + " " + (t.mf + 1) : "", t.zm ? "MS " + (t.zm.slot + 1) + (t.zm.name ? " " + t.zm.name : "") : t.keep ? "" : "Dry"].filter(Boolean).join(" · ") || "No sound stored";
 function tracks() {
   if (moving) return;
   if (over()) { lanes(); return; }
@@ -1421,7 +1449,7 @@ $("llen").onchange = () => setLoop(R.a, parseFloat($("llen").value.replace(",", 
 document.querySelectorAll("[data-ll]").forEach(b => b.onclick = () => setLoop(R.a, +b.dataset.ll * S.sig)); $("lall").onclick = () => setLoop(0, songLen());
 
 /* tempo sheet */
-function mfTempo() { const v = clkBpm(); $("mftempo").disabled = v === null; $("mftempo").textContent = v === null ? "Use the MiniFreak's tempo" : `Use the MiniFreak's tempo (${v})`; $("mfthint").textContent = v === null ? "No clock received. To use this, turn on Utility > Sync > Clock Send on the MiniFreak." : ""; $("mfrep").textContent = cfg.clock && v !== null ? `The MiniFreak reports ${v} BPM.` : ""; }
+function mfTempo() { const v = clkBpm(); $("mftempo").disabled = v === null; $("mftempo").textContent = v === null ? `Use the ${syn().name}'s tempo` : `Use the ${syn().name}'s tempo (${v})`; $("mfthint").textContent = v === null ? `No clock received. To use this, ${syn().lead || "let the " + syn().name + " send MIDI clock"}.` : ""; $("mfrep").textContent = cfg.clock && v !== null ? `The ${syn().name} reports ${v} BPM.` : ""; }
 setInterval(() => { if ($("ovTempo").classList.contains("open")) mfTempo(); }, 500);
 $("mftempo").onclick = () => { const v = clkBpm(); if (v) setBpm(v); };
 $("tempo").onclick = () => { $("sClock").checked = cfg.clock; mfTempo(); $("bpm").value = +S.bpm.toFixed(1); $("bars").value = S.bars; $("sig").value = S.sig; $("bars").disabled = $("sig").disabled = E.rec; openO("ovTempo"); };
@@ -1443,7 +1471,16 @@ function trackSheet() {
   $("keepw").hidden = !!t.zm; $("keep").checked = t.keep;
   $("zmname").textContent = t.zm ? (t.zm.name ? "Stored: " + t.zm.name + ". " : "") + "Edits that are not stored on the pedal are not kept." : t.keep ? "No patch stored. The pedal keeps its current sound." : "No patch stored. All effects are switched off when you select this track. Auto Save must be off on the pedal, otherwise it stores the patch that way.";
 }
-function setMf(n) { cur().mf = n === null || !Number.isFinite(n) ? null : clamp(Math.round(n), 0, 511); if (cur().mf !== null && cur().mf !== mfNow) sendPreset(cur().mf); changed(); tracks(); trackSheet(); }
+// Puts the name of the synth into all texts, and shows the preset field only if the synth has presets
+function labels() {
+  const y = syn(); document.querySelectorAll("[data-syn]").forEach(e => e.textContent = y.name);
+  $("mfrow").hidden = !y.num; $("mfmax").textContent = y.num ? `preset (1–${y.num})` : "sound"; $("mfnum").max = y.num; $("synsnd").textContent = y.num ? "stored" : "current";
+  $("synpr").textContent = y.num ? `Save your sound to a preset on the ${y.name} first. Only the preset number is stored here. ${y.preset || `The ${y.name} must receive Program Change.`}` : `The app cannot recall sounds on the ${y.name}. Record the track as audio before you change the sound.`;
+  $("syncl").textContent = y.follow || `Set the ${y.name} to external clock via USB.`; $("own").hidden = synthId() !== "other";
+  if (synthId() === "other") { $("ownName").value = y.name; $("ownNum").value = y.num; $("ownNum").max = y.bank === "pc" ? 128 : 16384; $("ownBank").value = y.bank; }
+}
+function newSynth() { saveCfg(); mfNow = null; bankIn = [0, 0]; labels(); if (midi) ports(); tracks(); mfTempo(); }
+function setMf(n) { cur().mf = n === null || !Number.isFinite(n) ? null : clamp(Math.round(n), 0, syn().num - 1); if (cur().mf !== null && cur().mf !== mfNow) sendPreset(cur().mf); changed(); tracks(); trackSheet(); }
 function setZm(n, keep) { const t = cur(); if (n === null || !Number.isFinite(n)) t.zm = null; else { n = clamp(Math.round(n), 0, Z.num - 1); t.zm = { slot: n, name: keep ? Z.name : "" }; } if (t.zm || midi) pedal(t, true); changed(); tracks(); trackSheet(); }
 $("tname").onchange = () => { const v = $("tname").value.trim(); if (v) { cur().name = v; changed(); tracks(); } };
 const numOr = id => $(id).value === "" ? null : +$(id).value - 1;
@@ -1480,7 +1517,7 @@ function mixer() {
   const box = $("mxl"); box.textContent = ""; $("ovMix").style.setProperty("--n", S.tracks.length);      // Safari does not size the sheet to a scrolling row by itself
   S.tracks.forEach((t, i) => {
     const el = (g, x) => { const e = document.createElement(g); if (x !== undefined) e.textContent = x; return e; }, d = el("div"), l = el("span"), on = live(t, i); d.className = "mx"; d.style.setProperty("--c", t.color);
-    d.append(el("b", t.name), el("small", on ? "MiniFreak" : playsTake(t) ? "audio" : partOf(t).length ? "guide" : "empty"), fader(t, l, on), l);
+    d.append(el("b", t.name), el("small", on ? syn().name : playsTake(t) ? "audio" : partOf(t).length ? "guide" : "empty"), fader(t, l, on), l);
     const ms = el("div"); ms.className = "ms";
     for (const [k, x, y] of [["mute", "M", "Mute "], ["solo", "S", "Solo "]]) { const b = el("button", x), show = () => { b.className = x.toLowerCase() + (t[k] ? " on" : ""); b.setAttribute("aria-pressed", t[k]); }; b.setAttribute("aria-label", y + t.name); b.onclick = () => { t[k] = !t[k]; show(); changed(); tracks(); gains(); }; show(); ms.append(b); }
     d.append(ms);
@@ -1520,6 +1557,10 @@ $("auin").onchange = () => { cfg.inDev = $("auin").value; saveCfg(); }; document
 /* settings sheet */
 for (let i = 0; i < 16; i++) $("chan").add(new Option("Channel " + (i + 1), i));
 function settings() { $("chan").value = cfg.ch; $("recq").value = cfg.recq; if ($("recq").selectedIndex < 0) $("recq").value = 0; $("sCount").checked = cfg.count; $("sRecall").checked = cfg.recall; $("sStop").checked = cfg.stopBar; $("sDirect").checked = cfg.direct; $("vClick").value = cfg.vClick; $("vGuide").value = cfg.vGuide; $("latv").textContent = latency() + " ms" + (cfg.lat === null ? " (automatic)" : ""); }
+for (const k in SYNTHS) $("selSyn").add(new Option(SYNTHS[k].title, k));
+$("selSyn").value = synthId(); labels();
+$("selSyn").onchange = () => { stop(); cfg.synth = $("selSyn").value; cfg.out = cfg.inp = ""; newSynth(); };      // look for the ports of the new synth
+$("ownName").onchange = $("ownNum").onchange = $("ownBank").onchange = () => { cfg.own = { name: $("ownName").value.trim(), num: clamp(Math.round(+$("ownNum").value) || 0, 0, 16384), bank: $("ownBank").value }; newSynth(); };
 $("set").onclick = () => { settings(); openO("ovSet"); }; $("connect").onclick = connect;
 $("selOut").onchange = () => { stop(); cfg.out = $("selOut").value; saveCfg(); mfNow = null; ports(); }; $("selIn").onchange = () => { cfg.inp = $("selIn").value; saveCfg(); ports(); };
 const bind = (id, k, get) => $(id).addEventListener("change", () => { if (k === "ch" || k === "clock" || k === "direct") stop(); cfg[k] = get($(id)); saveCfg(); });
