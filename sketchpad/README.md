@@ -70,6 +70,7 @@ The bottom bar names the notes you play and the chord they form, for example “
 
 ## Audio
 Tap **Audio** on a track, then “Record this track”. The app recalls the preset and patch, plays the track on the MiniFreak and records the audio input until the sound has faded out, at most 6 seconds after the end. The input is chosen automatically if its name contains AMS, Zoom or USB. Stay in the app while recording.
+- **Inputs 3 and 4:** next to the audio input, choose the pair, or leave it at “Louder pair”. After a recording, the sheet shows how many channels arrived and which were used. If the browser delivers only two channels, inputs 3 and 4 of the AMS-44 are missing in MUSIC mode. Then set it to STREAMING, which sends a mix of all inputs. With Stereo Link on, input 3 is left and input 4 right. The four channel mode has not been tested on an iPad yet.
 - **Input delay:** it is corrected automatically. The default of 64 ms was measured on one iPad with an AMS-44. “Measure” determines it for your setup. Select a short, percussive sound without effects first.
 - **Outdated recordings:** the Audio button turns orange when notes, sound number or tempo have changed. At another tempo the guide sound plays instead. “Record all missing or outdated” updates every track in one go. Changes to a sound itself, under the same preset number, are not detected.
 - **Level:** recordings are raised to the same peak level automatically.
