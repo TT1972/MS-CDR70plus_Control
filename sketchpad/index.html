@@ -155,7 +155,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v41</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v42</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -1121,6 +1121,16 @@ setInterval(() => {
 function cancelOp() { if (op && op.did) { step2back(); } op = null; }
 function step2back() { const s = past.pop(); if (s) { const c = S.cur; S = JSON.parse(s); S.cur = c; sel.clear(); undoBtns(); changed(); draw(); } }
 const did = () => { if (!op.did) { op.did = true; snap(); } };
+// Mouse wheel and trackpad on a computer: scrolls, with Shift sideways. With Ctrl (also a pinch on the trackpad) it zooms the time, with Alt or over the keys the note height.
+cv.addEventListener("wheel", e => {
+  e.preventDefault(); if (pts.size) return; const { x, y } = local(e), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1; let dx = e.deltaX * k, dy = e.deltaY * k; const x0 = V.x;
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    const d = dy || dx, f = Math.exp(-clamp(d * (Math.abs(d) < 50 ? .01 : .0018), -.5, .5));      // a pinch sends small steps, a wheel large ones
+    if (e.altKey || x < KW) { const p = V.y - (y - RH) / V.kh; V.kh = clamp(V.kh * f, 7, 48); V.y = p + (y - RH) / V.kh; }
+    else { const b = xb(x); V.bw = clamp(V.bw * f, 3, 600); V.x = b - (x - KW) / V.bw; if (x0 >= 0) V.x = Math.max(0, V.x); }
+  } else { if (e.shiftKey && !dx) { dx = dy; dy = 0; } V.x += dx / V.bw; V.y -= dy / V.kh; if (x0 >= 0 && !dx) V.x = x0; }
+  bound(); need = true;
+}, { passive: false });
 cv.addEventListener("pointerdown", e => {
   e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
   const { x, y } = local(e); pts.set(e.pointerId, { x, y });

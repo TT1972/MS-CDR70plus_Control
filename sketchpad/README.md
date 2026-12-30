@@ -58,6 +58,7 @@ Both are in the tempo sheet:
 | Select | Drag a frame, tap notes to add or remove them |
 
 - Two fingers always scroll and zoom.
+- On a computer, the mouse wheel scrolls up and down, with Shift sideways. **Ctrl + wheel** (⌘ on a Mac, or a pinch on the trackpad) zooms the time at the pointer, **Alt + wheel** the height of the notes, as does Ctrl + wheel over the keys.
 - Scroll past bar 1 to see an empty dark bar “−1”, which makes the first notes easier to grab. It cannot hold notes. |◀ hides it again.
 - **◀** and **▶** next to Oct + move the selected notes by one grid step, or by a 1/64 note when the grid is off.
 - Quantize, transpose, duplicate and velocity act on the selection. Quantize acts on the whole track if nothing is selected.
