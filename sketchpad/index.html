@@ -155,7 +155,7 @@
   <div id="vers"></div>
   <div id="chord"><b></b> <span></span></div>
   <!-- Temporary: number of the pull request this page comes from. Raise it with every pull request. -->
-  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v42</span></div>
+  <div id="verbox"><button id="reload" aria-label="Reload the page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg></button><span id="ver">v43</span></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -1610,10 +1610,12 @@ $("pname").onchange = () => { const v = $("pname").value.trim(); if (v) { S.name
 $("pnew").onclick = () => { useProject(newProject("Sketch " + (lsGet("sketch.index.v1", []).length + 1))); projects(); };
 
 /* ===== export ===== */
+// A tablet or phone gets the share sheet, a computer an ordinary download: the share dialog of Windows cannot save to a folder. An iPad may call itself a Mac.
+const handheld = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 async function download(bytes, name, mime) {
   name = name.replace(/[\/\\:*?"<>|]/g, "_");
-  try { if (navigator.share) { const f = new File([bytes], name, { type: mime }); if (!navigator.canShare || navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } } catch (e) { if (e && e.name === "AbortError") return; }
-  const u = URL.createObjectURL(new Blob([bytes], { type: mime })), a = document.createElement("a"); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+  try { if (handheld && navigator.share) { const f = new File([bytes], name, { type: mime }); if (!navigator.canShare || navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } } catch (e) { if (e && e.name === "AbortError") return; }
+  const u = URL.createObjectURL(new Blob([bytes], { type: mime })), a = document.createElement("a"); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); if (!handheld) toast("Downloaded: " + name);
 }
 const utf = s => new TextEncoder().encode(s);
 const esc = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");

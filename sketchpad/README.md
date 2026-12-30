@@ -122,6 +122,7 @@ This guide speaks of the MiniFreak, but any synth with USB MIDI can take its pla
 
 ## Projects and export
 Tap the project name.
+Files go to the share sheet on a tablet or phone, and to the download folder on a computer.
 - **Export the song as audio**: mixes all tracks into one file, without playing them. Choose the first and last bar and WAV (24 bit) or MP3 (256 kbit/s), tap “Create file”, then “Save”. In the Loops view it follows the blocks, in the sketch view version A.
   - Volume, mute, solo and fades are as you hear them. The loudest point is set to −1 dB.
   - Only recorded audio contains the real sound. Tracks without fitting audio use the guide sound or are left out. Use “Make all audio” first; the sheet names the tracks that are missing or have changed.

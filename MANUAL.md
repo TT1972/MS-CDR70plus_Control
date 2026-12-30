@@ -111,7 +111,7 @@ The library is an archive on the iPad, separate from the pedal. Nothing in the l
 
 ### Current patch
 - **Save to library** – keeps a copy of the current patch (an unchanged patch is not saved twice).
-- **Save file…** – opens the share sheet; choose *Save to Files* to store a `.70cdrp.zptc` file, e.g. on the iPad or in Google Drive.
+- **Save file…** – opens the share sheet; choose *Save to Files* to store a `.70cdrp.zptc` file, e.g. on the iPad or in Google Drive. On a computer, the file is downloaded as usual.
 - **Copy as text** – copies the patch as text, e.g. to paste into a note.
 
 ### Saved patches
