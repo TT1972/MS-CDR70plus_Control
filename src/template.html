@@ -44,6 +44,9 @@
   .ghost { position:fixed; z-index:30; pointer-events:none; opacity:.9; box-shadow:0 12px 30px rgba(0,0,0,.5); }
   .fxname { flex:1; font-weight:600; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mv { width:36px; padding:0; }
+  /* Next to all the buttons a narrow card has no room for the name, so it gets a line of its own */
+  .slot.ed { container-type:inline-size; }
+  @container (max-width: 399px) { .ed .slothead { flex-wrap:wrap; } .ed .fxname { order:-1; flex:1 0 100%; padding:2px 0; } .ed .fxname + button { margin-left:auto; } }
   .toggle { min-width:62px; }
   .param { display:grid; grid-template-columns:70px minmax(0,1fr) 62px; align-items:center; gap:8px; }
   .pname { font-size:13px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -640,7 +643,7 @@ function render() {
   patch.effects.forEach((fx, slot) => {
     const inf = fxInfo(fx.id);
     const card = document.createElement("div");
-    card.className = "slot" + (fx.on ? "" : " off") + (slot === patch.sel ? " sel" : "");
+    card.className = "slot ed" + (fx.on ? "" : " off") + (slot === patch.sel ? " sel" : "");
     card.dataset.slot = slot;
     card.addEventListener("pointerdown", e => { if (!e.target.closest("button")) selectSlot(slot); });
     const head = document.createElement("div"); head.className = "slothead";
