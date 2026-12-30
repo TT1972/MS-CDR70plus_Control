@@ -1213,12 +1213,14 @@ $("backupAll").onclick = async () => {
 };
 
 // files and text
+// Tablets and phones share a file, a computer downloads it: the share dialog of Windows cannot save to a folder. An iPad may call itself a Mac.
+const handheld = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 async function downloadBytes(bytes, filename, mime) {
   filename = filename.replace(/[\/\\:*?"<>|]/g, "_");
   mime = mime || "application/octet-stream";
   // 1) share sheet (lets you "Save to Files", incl. Google Drive)
   try {
-    if (navigator.share) {
+    if (handheld && navigator.share) {
       const file = new File([bytes], filename, { type: mime });
       if (!navigator.canShare || navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
     }
@@ -1229,7 +1231,7 @@ async function downloadBytes(bytes, filename, mime) {
     const a = document.createElement("a"); a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    status("If nothing happened, this browser cannot save files. Use \"Copy as text\" instead.");
+    status(handheld ? "If nothing happened, this browser cannot save files. Use \"Copy as text\" instead." : "Downloaded: " + filename);
   } catch (e) { status("Saving files is not supported here. Use \"Copy as text\" instead.", true); }
 }
 async function copy(text, what) {
@@ -1788,7 +1790,7 @@ if (host) {
 }
 window.addEventListener("pagehide", () => trace("pagehide"));
 window.addEventListener("error", e => trace("error: " + e.message));
-$("shareNote").textContent = navigator.share ? "" : "Note: this browser has no share sheet, so saving files may not work. Copy as text instead.";
+$("shareNote").textContent = navigator.share || !handheld ? "" : "Note: this browser has no share sheet, so saving files may not work. Copy as text instead.";
 trace("page loaded");
 showHead();
 connect();
