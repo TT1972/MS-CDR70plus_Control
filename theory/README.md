@@ -1,11 +1,13 @@
 # Music theory trainer
 
-A small practice app for short evening sessions, with German user interface. It plays a few notes or names a chord, you answer on a MIDI keyboard or on the keys on the screen.
+A small practice app for short evening sessions, in German or English. It plays a few notes or names a chord, you answer on a MIDI keyboard or on the keys on the screen.
 
 **Page:** https://tt1972.github.io/MS-CDR70plus_Control/theory/ (on iPad: open in the [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617) app)
 
 ## Exercises
-- **5 Minuten:** a round of three melodies, two triads and one broken chord. The app picks what is due.
+The names below are the German ones.
+
+- **5 Minuten:** a round of three melodies, two triads and one broken chord. The app picks what is due. After a solved exercise it goes on by itself after a few seconds, but never while you hold keys or something is playing. “Weiter” goes on at once.
 - **Melodien finden:** play a short melody by ear. After a wrong note the app only says “higher” or “lower”, it never shows the right key. Any octave is fine, the first correct note sets it. Notes appear on the staff as you find them. Six levels, from two notes in steps to five notes with leaps. Three good melodies in a row (at most one wrong note each) lead to the next level, three misses in a row back to the previous one.
 - **Dreiklänge:** build the triad on a step of the scale, first note by note, then all three together in root position. It starts with steps 1, 4 and 5 and adds another one for each triad that sits.
 - **Bach:** hold a triad and the app breaks it up like the first bar of the Prelude in C major (Well-Tempered Clavier I).
@@ -18,6 +20,6 @@ The piano sound is calculated in the browser. With “Ton kommt vom” set to th
 ## Details
 - One file, `index.html`, plus fonts. No server, no tracking. Progress is kept in the browser (`localStorage`, `theory.v1`).
 - All MIDI inputs are used except ports of Zoom devices and DAW control ports.
-- Note names are German (H = B natural, B = B flat).
+- **Sprache / Language** on the start page switches texts and note names (German H and B are English B and B♭). The first start follows the language of the browser. In the code, every text is a pair: `tr("deutsch", "english")`.
 - `VERSION` is the number of the last pull request that changed the app.
 - Text font: Instrument Sans. Music symbols: outlines from Bravura, embedded in the page. Both under the SIL Open Font License, see `fonts/`.
