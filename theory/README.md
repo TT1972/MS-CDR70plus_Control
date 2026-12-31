@@ -7,7 +7,7 @@ A small practice app for short evening sessions, in German or English. It plays 
 ## Exercises
 The names below are the German ones.
 
-- **5 Minuten:** a round of three melodies, two triads and one broken chord. The app picks what is due. After a solved exercise it goes on by itself after a few seconds, but never while you hold keys or something is playing. “Weiter” goes on at once.
+- **5 Minuten:** melodies and triads in turn for five minutes, then one broken chord. An exercise is never cut off. The clock stops while the app is in the background or nobody plays for a minute. The app picks what is due. After a solved exercise it goes on by itself after a few seconds, but never while you hold keys or something is playing. “Weiter” goes on at once.
 - **Melodien finden:** play a short melody by ear. After a wrong note the app only says “higher” or “lower”, it never shows the right key. Any octave is fine, the first correct note sets it. Notes appear on the staff as you find them. Six levels, from two notes in steps to five notes with leaps. Three good melodies in a row (at most one wrong note each) lead to the next level, three misses in a row back to the previous one.
 - **Dreiklänge:** build the triad on a step of the scale, first note by note, then all three together in root position. It starts with steps 1, 4 and 5 and adds another one for each triad that sits.
 - **Bach:** hold a triad and the app breaks it up like the first bar of the Prelude in C major (Well-Tempered Clavier I).
