@@ -298,10 +298,11 @@ class Melody {
     const k = this.k = KEYS[S.key], lvl = this.lvl = mel().lvl, fits = PIECES.filter(p => p.k === S.key && p.l === lvl && !S.seen.includes(p.id));
     if (fits.length && Math.random() < .6) { const p = any(fits); this.piece = p; this.notes = p.d.map(d => deg(k, d)); this.v = p.v; S.seen = [...S.seen, p.id].slice(-4); }
     else { let q, i = 0; do { q = makeMelody(k, lvl); } while (q.notes.join() === lastMel && ++i < 9); this.notes = q.notes; this.v = q.v; }
-    lastMel = this.notes.join();
+    lastMel = this.notes.join(); this.hint = lvl < 4;      // up to level 3 the first note is given
   }
   show() {
-    ask(tr(`Spiel die ${COUNT(this.notes.length)} Töne nach`, `Play the ${COUNT(this.notes.length)} notes`), tr(`Der erste Ton ist ${nm(this.notes[0])}. Die Noten erscheinen, sobald du sie triffst.`, `The first note is ${nm(this.notes[0])}. Notes appear as soon as you find them.`), B(tr("Grundton ", "Tonic ") + nm(this.k.root), "tonic") + B(tr("Nochmal hören", "Hear again"), "again") + B(tr("Überspringen", "Skip"), "skip"));
+    ask(tr(`Spiel die ${COUNT(this.notes.length)} Töne nach`, `Play the ${COUNT(this.notes.length)} notes`), this.hint ? tr(`Der erste Ton ist ${nm(this.notes[0])}. Die Noten erscheinen, sobald du sie triffst.`, `The first note is ${nm(this.notes[0])}. Notes appear as soon as you find them.`)
+      : tr(`Zuerst hörst du den Grundton ${nm(this.k.root)}. Such von dort aus den ersten Ton.`, `First you hear the tonic ${nm(this.k.root)}. Find the first note from there.`), B(tr("Grundton ", "Tonic ") + nm(this.k.root), "tonic") + B(tr("Nochmal hören", "Hear again"), "again") + B(tr("Überspringen", "Skip"), "skip"));
     say(tr("Hör zu.", "Listen.")); this.draw(); this.listen(true);
   }
   listen(first) {
@@ -322,7 +323,7 @@ class Melody {
   }
   win() {
     this.solved = true; const M = mel(), ok = this.wrong <= 1; let more = "";
-    if (ok) { M.down = 0; if (++M.up >= 3 && M.lvl < 6) { M.lvl++; M.up = 0; more = tr(" Ab jetzt wird es etwas schwerer.", " From now on it gets a little harder."); } } else { M.up = 0; if (++M.down >= 3 && M.lvl > 1) { M.lvl--; M.down = 0; } }
+    if (ok) { M.down = 0; if (++M.up >= 3 && M.lvl < 6) { M.lvl++; M.up = 0; more = M.lvl === 4 ? tr(" Ab jetzt kommen Sprünge dazu, und den ersten Ton suchst du selbst.", " From now on there are leaps, and you find the first note yourself.") : tr(" Ab jetzt wird es etwas schwerer.", " From now on it gets a little harder."); } } else { M.up = 0; if (++M.down >= 3 && M.lvl > 1) { M.lvl--; M.down = 0; } }
     this.result(ok);
     const s = this.notes.map(m => degOf(this.k, m)), steps = s.slice(0, -1).join(", ") + tr(" und ", " and ") + s[s.length - 1];
     ask(this.piece ? esc(lx(this.piece.t)) : any(tr(["Richtig gehört", "Alle Töne gefunden", "Das stimmt"], ["Well heard", "All notes found", "That’s right"])), (this.piece ? lx(this.piece.w) : tr("Diese Melodie hat sich die App ausgedacht.", "The app made this melody up.")) + more, B(tr("Nochmal hören", "Hear again"), "again") + B(tr("Weiter", "Next"), "next", "go"));
@@ -336,7 +337,7 @@ class Melody {
     $("staff").innerHTML = staff({ notes, under, key: this.k.flats, label: tr(`${this.pos} von ${n} Tönen gefunden`, `${this.pos} of ${n} notes found`) + (this.pos ? ": " + this.notes.slice(0, this.pos).map(nm).join(", ") : "") }); paint();
   }
   marks() {
-    const q = {}, r = this.k.root; q[r] = { cls: "root", tag: tr("Grundton", "Tonic") }; if (!this.pos) q[this.notes[0]] = { cls: "root", tag: "Start" };
+    const q = {}, r = this.k.root; q[r] = { cls: "root", tag: tr("Grundton", "Tonic") }; if (!this.pos && this.hint) q[this.notes[0]] = { cls: "root", tag: "Start" };
     if (this.solved) this.notes.forEach(m => q[m] = { cls: "ok", tag: tr(degOf(this.k, m) + ". Stufe", "Degree " + degOf(this.k, m)) }); else if (this.bad) q[this.bad.m] = { cls: "no", tag: this.bad.high ? tr("zu hoch", "too high") : tr("zu tief", "too low") };
     return q;
   }
