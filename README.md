@@ -7,7 +7,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series), mad
 
 **MIDI Sketchpad:** https://tt1972.github.io/MS-CDR70plus_Control/sketchpad/ ([guide](sketchpad/README.md)), a second app in this repository. It records MIDI and audio sketches with a synth and the pedal.
 
-**Music theory trainer (German):** https://tt1972.github.io/MS-CDR70plus_Control/theory/ ([guide](theory/README.md)), a third app. Ear training and triads with any MIDI keyboard. It does not use the pedal.
+**Music theory trainer (German and English):** https://tt1972.github.io/MS-CDR70plus_Control/theory/ ([guide](theory/README.md)), a third app. Ear training and triads with any MIDI keyboard. It does not use the pedal.
 
 > **Warning – use at your own risk.** This is an unofficial hobby project, not made or supported by Zoom. It writes data to the pedal via SysEx. Before you try it, back up all your patches (☰ → **Back up all patches from pedal**) and keep a copy outside the browser (☰ → **Save library file…**). The software is provided "as is", without warranty of any kind. The authors accept no liability for lost patches or damage to the pedal or any other device.
 
@@ -46,7 +46,7 @@ The page only controls a pedal attached to the device it runs on. Other MS Plus 
 - `index.html`: the ready-to-use page (effect table embedded).
 - `zoompatch.js`: zoom-explorer's `ZoomPatch` class, bundled with esbuild from `src/zoompatch-entry.ts` (`esbuild zoompatch-entry.ts --bundle --format=iife --target=es2020`). Used to add and remove effects and rename patches.
 - `sketchpad/`: separate app, a touch recorder with piano roll, audio recording per track, mixer, tempo sync, chord display and Bitwig export. See [sketchpad/README.md](sketchpad/README.md).
-- `theory/`: separate app (German), ear training and triads with a MIDI keyboard. See [theory/README.md](theory/README.md).
+- `theory/`: separate app (German and English), ear training and triads with a MIDI keyboard. See [theory/README.md](theory/README.md).
 - `daw-test/index.html`: standalone test page (German) that measures MIDI timing and audio recording in the browser. Independent of the pedal control page.
 - `src/template.html` + `src/mkmap.py`: source. Run `python3 src/mkmap.py zoom-effect-mappings-ms70cdrp.json map.json`, then replace `__FXMAP__` in the template with the contents of `map.json`.
 
