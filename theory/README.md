@@ -8,8 +8,8 @@ A small practice app for short evening sessions, in German or English. It plays 
 The names below are the German ones.
 
 - **5 Minuten:** melodies and triads in turn for five minutes, then one broken chord. An exercise is never cut off. The clock stops while the app is in the background or nobody plays for a minute. The app picks what is due. After a solved exercise it goes on by itself after a few seconds, but never while you hold keys or something is playing. “Weiter” goes on at once.
-- **Melodien finden:** play a short melody by ear. After a wrong note the app only says “higher” or “lower”, it never shows the right key. Any octave is fine, the first correct note sets it. Notes appear on the staff as you find them. Six levels, from two notes in steps to five notes with leaps. Three good melodies in a row (at most one wrong note each) lead to the next level, three misses in a row back to the previous one.
-- **Dreiklänge:** build the triad on a step of the scale, first note by note, then all three together in root position. It starts with steps 1, 4 and 5 and adds another one for each triad that sits.
+- **Melodien finden:** play a short melody by ear. After a wrong note the app only says “higher” or “lower”, it never shows the right key. The octave counts: the keys on the screen are the keys you play. The right note in another octave gets a hint, but is not a mistake. The first key is marked “Start”. Notes appear on the staff as you find them. Six levels, from two notes in steps to five notes with leaps. Three good melodies in a row (at most one wrong note each) lead to the next level, three misses in a row back to the previous one.
+- **Dreiklänge:** build the triad on a step of the scale, first note by note, then all three together in root position, in any octave. It starts with steps 1, 4 and 5 and adds another one for each triad that sits.
 - **Bach:** hold a triad and the app breaks it up like the first bar of the Prelude in C major (Well-Tempered Clavier I).
 
 Keys: C major and G minor (natural). Some melodies are openings of works in the public domain, the others are made up by the app.
