@@ -7,7 +7,7 @@ A lightweight Web MIDI control page for the Zoom MS-70CDR+ (MS Plus series), mad
 
 **MIDI Sketchpad:** https://tt1972.github.io/MS-CDR70plus_Control/sketchpad/ ([guide](sketchpad/README.md)), a second app in this repository. It records MIDI and audio sketches with a synth and the pedal.
 
-**Music theory trainer (German and English):** https://tt1972.github.io/MS-CDR70plus_Control/theory/ ([guide](theory/README.md)), a third app. Scales, ear training and triads with any MIDI keyboard. It does not use the pedal.
+**Music theory trainer (German and English):** https://tt1972.github.io/MS-CDR70plus_Control/theory/ ([guide](theory/README.md)), a third app. Scales, circle of fifths, ear training and triads with any MIDI keyboard. It does not use the pedal.
 
 > **Warning – use at your own risk.** This is an unofficial hobby project, not made or supported by Zoom. It writes data to the pedal via SysEx. Before you try it, back up all your patches (☰ → **Back up all patches from pedal**) and keep a copy outside the browser (☰ → **Save library file…**). The software is provided "as is", without warranty of any kind. The authors accept no liability for lost patches or damage to the pedal or any other device.
 
